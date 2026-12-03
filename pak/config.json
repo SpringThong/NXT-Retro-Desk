@@ -1,0 +1,12 @@
+{
+  "name": "NXT Retro Desk",
+  "version": "1.6",
+  "package": "vn.nguyenxuanthong.nxtretrodesk",
+  "rom": "nxredux",
+  "device": "trimui-brick-pro",
+  "launch": "launch.sh",
+  "release_filename": "NXT_Retro_Desk_v1.6_NXRedux.zip",
+  "description": "Windows / Android, thông báo, nhạc, Desk, Google Calendar và OTA.",
+  "build": 16000,
+  "icon": "icon.png"
+}

@@ -1,0 +1,8 @@
+brick/build/
+dist/
+pc/NxtDesk/bin/
+pc/NxtDesk/obj/
+android/.gradle/
+android/app/build/
+android/local.properties
+*.part

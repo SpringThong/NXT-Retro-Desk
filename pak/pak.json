@@ -1,0 +1,15 @@
+{
+  "name": "NXT Retro Desk",
+  "version": "1.6",
+  "type": "TOOL",
+  "description": "Windows / Android, thông báo, nhạc, Desk, Google Calendar và OTA.",
+  "author": "Nguyễn Xuân Thông (Spring Thông)",
+  "release_filename": "NXT_Retro_Desk_v1.6_NXRedux.zip",
+  "screenshots": [],
+  "platforms": [
+    "tg5040"
+  ],
+  "rom": "nxredux",
+  "build": 16000,
+  "icon": "icon.png"
+}

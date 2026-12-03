@@ -1,0 +1,5 @@
+NXT Desk Android 1.6 Public
+Package: vn.nguyenxuanthong.nxtdesk
+Version code: 16000
+SHA-1: 1A:C3:06:AA:6B:09:73:86:37:29:62:3B:04:8B:24:C6:AA:18:6C:99
+Khóa ký trùng bộ 1.5 Test đã phát hành. Không có khóa riêng trong Source ZIP.

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "version": "1.6",
+  "build": 16000,
+  "packages": {
+    "nxredux": {
+      "url": "https://github.com/SpringThong/NXT-Retro-Desk/releases/download/v1.6/NXT_Retro_Desk_v1.6_NXRedux.zip",
+      "sha256": "c72fe243a94ebc100df4403463000f2dd668e65aa1ba92d65022117a7ff893e6",
+      "size": 20656021
+    },
+    "stock": {
+      "url": "https://github.com/SpringThong/NXT-Retro-Desk/releases/download/v1.6/NXT_Retro_Desk_v1.6_Stock.zip",
+      "sha256": "764c9e951629bba46b8be73c0864a3cdbd7cfb2735d4edb5007791481d9ee04e",
+      "size": 20636024
+    }
+  }
+}

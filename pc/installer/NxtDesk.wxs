@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+ <Product Id="*" Name="NXT Desk 1.6" Language="1033" Version="1.6.0" Manufacturer="NXT Retro - Nguyen Xuan Thong" UpgradeCode="4b0a0643-c51e-44f8-bc6d-bdc1395aa519">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" Description="NXT Desk PC Monitor and Brick companion"/>
+  <Media Id="1" Cabinet="NxtDesk.cab" EmbedCab="yes"/>
+  <MajorUpgrade DowngradeErrorMessage="A newer NXT Desk version is installed."/>
+  <Directory Id="TARGETDIR" Name="SourceDir">
+   <Directory Id="ProgramFiles64Folder"><Directory Id="INSTALLFOLDER" Name="NXT Desk">
+    <Component Id="Application" Guid="c06c432b-2e61-409d-9b23-58bf9c977281" Win64="yes">
+     <File Id="MainExe" Name="NXT Desk.exe" Source="$(var.ExePath)" KeyPath="yes">
+      <Shortcut Id="MenuShortcut" Directory="ProgramMenuFolder" Name="NXT Desk" WorkingDirectory="INSTALLFOLDER" Advertise="yes"/>
+      <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="NXT Desk" WorkingDirectory="INSTALLFOLDER" Advertise="yes"/>
+     </File>
+     <File Id="MonitorTools" Name="Cai_Bo_Doc_CPU_FPS.cmd" Source="$(var.ToolsPath)"/>
+    </Component>
+   </Directory></Directory>
+   <Directory Id="ProgramMenuFolder"/><Directory Id="DesktopFolder"/>
+  </Directory>
+  <Feature Id="Complete" Title="NXT Desk PC" Level="1"><ComponentRef Id="Application"/></Feature>
+ </Product>
+</Wix>
