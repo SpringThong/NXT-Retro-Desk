@@ -20,9 +20,11 @@ export LD_LIBRARY_PATH="$DIR/bin/tg5040:/usr/trimui/lib:${LD_LIBRARY_PATH:-}:/us
 if [ -d /tmp/trimui_osd ]; then /bin/sh "$DIR/overlay-setup.sh" disable >> "$LOGDIR/overlay-migration.txt" 2>&1; fi
 BIN="$DIR/bin/tg5040/nxt-retro-desk"
 STATE="$NXT_DESK_RUN/state"
+NXT_EXPECTED_VERSION=$("$BIN" --session-version 2>/dev/null)
+[ -n "$NXT_EXPECTED_VERSION" ] || exit 1
 if [ -r "$STATE" ]; then
     read OLD_VIS OLD_PID OLD_VER < "$STATE"
-    if [ "$OLD_VER" != "1.6" ] && [ -r "/proc/$OLD_PID/comm" ]; then
+    if [ "$OLD_VER" != "$NXT_EXPECTED_VERSION" ] && [ -r "/proc/$OLD_PID/comm" ]; then
         read OLD_COMM < "/proc/$OLD_PID/comm"
         if [ "$OLD_COMM" = nxt-retro-desk ]; then
             kill -TERM "$OLD_PID" 2>/dev/null || :

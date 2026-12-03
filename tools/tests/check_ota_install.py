@@ -10,7 +10,7 @@ count=0
 for rom in ['nxredux','stock']:
  for case in ['valid','wrong-sha','wrong-rom','traversal','symlink','duplicate','corrupt','missing-launch']:
   with tempfile.TemporaryDirectory() as tmp:
-   root=Path(tmp);name='NXT Retro Desk.pak' if rom=='nxredux' else 'NXT Retro Desk';live=root/name;live.mkdir();(live/'old.txt').write_text('old app')
+   root=Path(tmp);name='NXT Retro Desk.pak' if rom=='nxredux' else 'Nxt_Retro_Desk';live=root/name;live.mkdir();(live/'old.txt').write_text('old app')
    user=root/'userdata';user.mkdir();(user/'paired.json').write_text('{"token":"keep-me"}')
    zpath=root/'update.zip';prefix=('Tools/' if rom=='nxredux' else 'Apps/')+name+'/'
    elf=bytearray(32);elf[:6]=b'\x7fELF\x02\x01';elf[18:20]=struct.pack('<H',183)

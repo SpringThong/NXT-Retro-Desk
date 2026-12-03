@@ -196,6 +196,7 @@ extern int host_script_step(void);   /* returns 0 when the script has finished *
 
 int main(int argc, char **argv) {
  if(argc==6&&!strcmp(argv[1],"--install-update"))return ota_install(argv[2],argv[3],argv[4],argv[5]);
+ if(argc>1&&!strcmp(argv[1],"--session-version")){puts(DESK_SESSION_ID);return 0;}
  if(argc>1&&!strcmp(argv[1],"--version")){puts(DESK_VERSION);return 0;}
 	if(!getenv("TZ")){setenv("TZ","UTC-7",0);tzset();}
 	int ss = session_start(argc, argv);

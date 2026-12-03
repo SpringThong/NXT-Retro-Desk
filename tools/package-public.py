@@ -5,7 +5,7 @@ import argparse,hashlib,json,os,subprocess,zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 VERSION='1.6'
-BUILD=16000
+BUILD=16001
 SKIP={'build','dist','bin','obj','.git','.gradle','__pycache__','.idea','.kotlin'}
 def put(z,path,data,executable=False):
  info=zipfile.ZipInfo(path,(2026,12,3,0,0,0));info.create_system=3;info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=((0o100755 if executable else 0o100644)<<16);z.writestr(info,data,compresslevel=6)
@@ -18,7 +18,7 @@ def main():
  if not a.skip_build:
   env=dict(os.environ);env.update({'TG5040':a.tg5040} if a.tg5040 else {});subprocess.run(['make','-C',str(ROOT/'brick'),'device'],env=env,check=True)
  out=ROOT/'dist';out.mkdir(exist_ok=True)
- for rom,suffix,folder in [('nxredux','NXRedux','Tools/NXT Retro Desk.pak'),('stock','Stock','Apps/NXT Retro Desk')]:
+ for rom,suffix,folder in [('nxredux','NXRedux','Tools/NXT Retro Desk.pak'),('stock','Stock','Apps/Nxt_Retro_Desk')]:
   name=f'NXT_Retro_Desk_v{VERSION}_{suffix}.zip'
   meta={'name':'NXT Retro Desk','label':'NXT Retro Desk','version':VERSION,'build':BUILD,'rom':rom,'author':'Nguyễn Xuân Thông (Spring Thông)','launch':'launch.sh','icon':'icon.png','icontop':'icon.png','description':'PC / Android, thông báo, nhạc, Desk, Google Calendar và OTA.','release_filename':name}
   with zipfile.ZipFile(out/name,'w') as z:
@@ -27,7 +27,7 @@ def main():
    for f in ['nxt-retro-desk','libnxtdesk_osd.so']:
     put(z,folder+'/bin/tg5040/'+f,(ROOT/'brick/build/tg5040'/f).read_bytes(),f=='nxt-retro-desk')
    put(z,folder+'/icon.png',(ROOT/'brick/res/branding/icon.png').read_bytes())
-   if rom=='stock':meta['icon']=''
+   if rom=='stock':meta.update(icon='',name='Nxt_Retro_Desk',label='Nxt_Retro_Desk')
    put(z,folder+'/config.json',json.dumps(meta,ensure_ascii=False,indent=2).encode())
    pak=dict(meta,type='TOOL',platforms=['tg5040']);pak['icon']='icon.png'
    put(z,folder+'/pak.json',json.dumps(pak,ensure_ascii=False,indent=2).encode())

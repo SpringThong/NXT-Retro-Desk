@@ -2,8 +2,8 @@
 
 Nơi phát hành: `SpringThong/NXT-Retro-Desk`. App Brick chỉ kiểm tra khi người dùng bấm A/Y trong Cài đặt → Cập nhật OTA.
 
-1. Tăng `DESK_VERSION`, `DESK_BUILD`, version/build trong công cụ đóng gói, Android versionCode/versionName và Windows assembly version. `build` phải là số nguyên tăng dần; 1.6 dùng 16000.
-2. Build và thử hai gói `Tools/NXT Retro Desk.pak/` (NX Redux), `Apps/NXT Retro Desk/` (Stock). Không đóng userdata/cache/khóa ký riêng vào ZIP.
+1. Tăng `DESK_VERSION`, `DESK_BUILD`, version/build trong công cụ đóng gói, Android versionCode/versionName và Windows assembly version. `build` phải là số nguyên tăng dần; 1.6 dùng 16001 (bản sửa thư mục Stock; gói đầu là 16000).
+2. Build và thử hai gói `Tools/NXT Retro Desk.pak/` (NX Redux), `Apps/Nxt_Retro_Desk/` (Stock). Không đóng userdata/cache/khóa ký riêng vào ZIP.
 3. Giữ cùng khóa ký APK để cài đè. Cấu hình khóa ký riêng qua biến môi trường, không commit khóa/mật khẩu. Người giữ dự án cần lưu khóa ký an toàn trước khi tự build các APK sau.
 4. Tạo GitHub Release, tải các gói lên trước, xác minh SHA-256 và dung lượng. Sau khi assets hoàn chỉnh mới cập nhật `ota/manifest.json` trên nhánh main.
 5. Mẫu manifest:

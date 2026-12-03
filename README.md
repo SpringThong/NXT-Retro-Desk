@@ -12,6 +12,8 @@ Tác giả: **Nguyễn Xuân Thông (Spring Thông)**.
 - **Full Stock**: app Brick dành cho Stock + EXE + APK + mã nguồn + hướng dẫn.
 - Có các file cài Brick, Windows và Android riêng trong Assets.
 
+**Bản sửa Stock:** thư mục đúng là `Apps/Nxt_Retro_Desk/`, không có khoảng trắng. Gói 1.6 đã được cập nhật lại.
+
 ## Điểm mới 1.6
 
 - Public cho hai ROM, có logo NXT Desk.
@@ -27,7 +29,7 @@ Tác giả: **Nguyễn Xuân Thông (Spring Thông)**.
 
 Xem [hướng dẫn cài đặt và sử dụng đầy đủ](docs/HUONG_DAN_v1.6.md).
 
-Giải nén gói đúng ROM vào gốc thẻ nhớ. NX Redux mở **Tools → NXT Retro Desk**; Stock mở **Apps → NXT Retro Desk**. Cài EXE/APK trên thiết bị muốn ghép. Cả hai cùng mạng LAN/Wi-Fi; Brick **MENU → Ghép đôi** để lấy IP và mã 6 số.
+Giải nén gói đúng ROM vào gốc thẻ nhớ. NX Redux mở **Tools → NXT Retro Desk**; Stock mở **Apps → Nxt_Retro_Desk**. Cài EXE/APK trên thiết bị muốn ghép. Cả hai cùng mạng LAN/Wi-Fi; Brick **MENU → Ghép đôi** để lấy IP và mã 6 số.
 
 B → Chạy nền để tiếp tục nhận thông báo; mở app lại để quay về phiên cũ. Bản 1.5 Test cần chép 1.6 một lần; các lần nâng từ 1.6 dùng Cài đặt → Cập nhật OTA.
 

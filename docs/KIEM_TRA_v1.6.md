@@ -1,5 +1,7 @@
 # Kiểm tra NXT Retro Desk 1.6 Public
 
+Bản sửa Stock: đúng thư mục `Apps/Nxt_Retro_Desk/`, build Brick 16001; đã kiểm tra lại bộ cài OTA và phiên chạy nền.
+
 Ngày 03/12/2026. Đã build EXE Windows x64 self-contained, APK Android 8+ và ELF ARM64 dùng SDL2 hệ thống, GLIBC 2.17, hai bộ khởi chạy NX Redux và Stock.
 
 - 11 Android unit tests qua; assembleRelease và lintRelease thành công. Gồm tên người gọi Messenger từ Person/chi tiết/body, nhãn cuộc gọi chung, tin nhắn không bị nhận nhầm là cuộc gọi và ngày Calendar theo múi giờ Việt Nam.

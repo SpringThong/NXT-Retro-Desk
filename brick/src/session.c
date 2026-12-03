@@ -22,7 +22,7 @@
 static char run[256], sockp[300], statep[300], pidp[300];
 static int lfd = -1; static _Atomic bool hidden;
 bool session_hidden(void) { return hidden; }
-static void state(const char *s) { char t[320]; snprintf(t, sizeof t, "%s.tmp", statep); FILE *f = fopen(t, "w"); if (f) { fprintf(f, "%s %d %s\n", s, (int)getpid(), DESK_VERSION); fclose(f); rename(t, statep); } }
+static void state(const char *s) { char t[320]; snprintf(t, sizeof t, "%s.tmp", statep); FILE *f = fopen(t, "w"); if (f) { fprintf(f, "%s %d %s\n", s, (int)getpid(), DESK_SESSION_ID); fclose(f); rename(t, statep); } }
 static void paths(void) {
 	const char *r = getenv("NXT_DESK_RUN"); snprintf(run, sizeof run, "%s", r ? r : "/tmp/nxt-retro-desk");
 	snprintf(sockp, sizeof sockp, "%s/session.sock", run); snprintf(statep, sizeof statep, "%s/state", run); snprintf(pidp, sizeof pidp, "%s/pid", run);

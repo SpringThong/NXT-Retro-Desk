@@ -13,7 +13,7 @@ for rom,mode in [('nxredux','new'),('stock','new'),('nxredux','bad-sha'),('stock
    requested.append(self.path)
    if self.path=='/manifest.json':
     asset=lambda r:{'url':f'http://127.0.0.1:{self.server.server_address[1]}/{r}.zip','sha256':'0'*64 if mode=='bad-sha' else digest,'size':len(payload)}
-    data=json.dumps({'schema':1,'version':'1.6' if mode=='current' else '1.6.1','build':16000 if mode=='current' else 16001,'packages':{'nxredux':asset('nxredux'),'stock':asset('stock')}}).encode()
+    data=json.dumps({'schema':1,'version':'1.6' if mode=='current' else '1.6.1','build':16001 if mode=='current' else 16002,'packages':{'nxredux':asset('nxredux'),'stock':asset('stock')}}).encode()
    else:data=payload
    self.send_response(200);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
   def log_message(self,*args):pass

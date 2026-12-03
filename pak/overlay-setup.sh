@@ -8,7 +8,7 @@ if [ "$MODE" = enable ]; then
     [ -r "$LIB" ] || exit 1
     cp "$LIB" /tmp/nxt-desk-overlay.so || exit 1
 fi
-for APP in "$TOOLS_DIR"/NXT*.pak "$TOOLS_DIR"/NXT*; do
+for APP in "$TOOLS_DIR"/NXT*.pak "$TOOLS_DIR"/NXT* "$TOOLS_DIR"/Nxt_*; do
     [ -d "$APP" ] || continue
     [ "$APP" != "$DESK_DIR" ] || continue
     LAUNCH="$APP/launch.sh"

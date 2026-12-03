@@ -11,8 +11,8 @@ Tác giả: **Nguyễn Xuân Thông (Spring Thông)**. Dành cho TrimUI Brick / 
 
 1. Trên Brick đang có Desk cũ: mở app, nhấn B → **Tắt hẳn**. Nếu không chắc app đã tắt, khởi động lại Brick trước khi chép.
 2. Tắt máy, tháo thẻ nhớ và cắm vào PC. Giải nén **nội dung ZIP vào gốc thẻ**, chấp nhận gộp thư mục và chép đè khi được hỏi. Không xóa thư mục Desk hoặc dữ liệu cũ.
-3. NX Redux phải có `Tools/NXT Retro Desk.pak/launch.sh`; Stock phải có `Apps/NXT Retro Desk/launch.sh`. Tránh lồng thêm một thư mục mang tên file ZIP.
-4. Cắm thẻ vào Brick, bật máy. NX Redux mở **Tools → NXT Retro Desk**; Stock mở **Apps → NXT Retro Desk**. Nếu chưa thấy icon, khởi động lại hoặc làm mới danh sách app của ROM.
+3. NX Redux phải có `Tools/NXT Retro Desk.pak/launch.sh`; Stock phải có `Apps/Nxt_Retro_Desk/launch.sh`. Tránh lồng thêm một thư mục mang tên file ZIP. Riêng Stock dùng đúng tên **Nxt_Retro_Desk**, không có khoảng trắng. Nếu đã chép gói Stock đầu tiên, tắt hẳn Desk rồi xóa thư mục app cũ `Apps/NXT Retro Desk` trước khi giải nén lại; dữ liệu ở `Desk/Userdata/stock` được giữ nguyên.
+4. Cắm thẻ vào Brick, bật máy. NX Redux mở **Tools → NXT Retro Desk**; Stock mở **Apps → Nxt_Retro_Desk**. Nếu chưa thấy icon, khởi động lại hoặc làm mới danh sách app của ROM.
 5. Gói Full còn có thư mục `PC`, `Android`, `Source` và hướng dẫn này. File EXE/APK cũng có thể tải riêng ở GitHub Releases.
 
 Tải chính thức: https://github.com/SpringThong/NXT-Retro-Desk/releases/latest
