@@ -82,7 +82,8 @@ bool session_background(void) {
 	app_unlock();
 	bool back = true;
 	while (hidden) {
-		extern int osd_wait_ms(void);if (serve(osd_wait_ms())) break;
+		extern int osd_wait_ms(void), bgact_wait_ms(void); int wait = osd_wait_ms(), bw = bgact_wait_ms(); if (bw >= 0 && bw < wait) wait = bw;
+		if (serve(wait)) break;
 		app_lock(); S.now_ms = now_ms(); data_tick(); link_tick(); app_unlock();
 		if (desk_stop) { back = false; break; }
 	}

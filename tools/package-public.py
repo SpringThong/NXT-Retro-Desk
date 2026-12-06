@@ -4,8 +4,10 @@
 import argparse,hashlib,json,os,subprocess,zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='2.0'
-BUILD=20000
+import re as _re
+_h=(ROOT/'brick/src/app.h').read_text()
+VERSION=_re.search(r'#define DESK_VERSION "([^"]+)"',_h).group(1)
+BUILD=int(_re.search(r'#define DESK_BUILD (\d+)',_h).group(1))
 ROMS=[('nxredux','NXRedux','Tools/NXT Retro Desk.pak'),('nextui','NextUI','Tools/tg5040/NXT Retro Desk.pak'),('stock','Stock','Apps/Nxt_Retro_Desk')]
 LAUNCH={'nxredux':'pak/launch.sh','nextui':'pak/nextui/launch.sh','stock':'pak/stock/launch.sh'}
 SKIP={'build','dist','bin','obj','.git','.gradle','__pycache__','.idea','.kotlin'}

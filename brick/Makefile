@@ -11,7 +11,7 @@ HOST_LIBS_JPEG := $(shell pkg-config --exists libjpeg && pkg-config --libs libjp
 HOST_LIBS ?= $(shell pkg-config --libs freetype2 libpng openssl) $(HOST_LIBS_JPEG)
 
 SRC := src/main.c src/compose.c src/focus.c src/theme.c src/ui.c src/overlay.c src/scr_main.c src/scr_desk.c src/fx.c src/lunar.c src/agenda.c src/agenda_ui.c src/about.c src/ota.c src/update_install.c \
-       src/data.c src/music_session.c src/perf.c src/assets.c src/desktop_osd.c src/bt_ancs.c src/net.c src/hw.c src/session.c src/gfx.c src/font.c src/img.c src/third_party/cJSON.c
+       src/data.c src/music_session.c src/faces2.c src/bgact.c src/notes.c src/telex.c src/photopool.c src/perf.c src/assets.c src/desktop_osd.c src/bt_ancs.c src/net.c src/hw.c src/session.c src/gfx.c src/font.c src/img.c src/third_party/cJSON.c
 WARN := -Wall -Wno-misleading-indentation -Wno-unused-result -Wno-format-truncation -Wno-stringop-truncation
 
 host: build/host/nxt-retro-desk

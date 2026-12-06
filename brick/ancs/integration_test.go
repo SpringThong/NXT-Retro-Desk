@@ -52,7 +52,7 @@ type mock struct {
 func (m *mock) GetManagedObjects() (objectMap, *dbus.Error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	x := objectMap{ad: {manager: {}, bluez + ".Adapter1": {"Powered": v(true), "Pairable": v(true)}}, phone: {devIface: {"Address": v("AA:00:00:00:00:01"), "Adapter": v(ad), "Connected": v(m.connected), "Paired": v(m.paired), "ServicesResolved": v(m.connected), "UUIDs": v([]string{ancsUUID})}}}
+	x := objectMap{ad: {manager: {}, bluez + ".Adapter1": {"Powered": v(true), "Pairable": v(true)}}, phone: {devIface: {"Address": v("AA:00:00:00:00:01"), "Adapter": v(ad), "Connected": v(m.connected), "Paired": v(m.paired), "ServicesResolved": v(m.connected), "UUIDs": v([]string{ancsUUID})}, bluez + ".Battery1": {"Percentage": v(byte(64))}}}
 	if !m.paired {
 		x[phone][devIface]["AddressType"] = v("random")
 		x[phone][devIface]["UUIDs"] = v([]string{})
@@ -253,6 +253,9 @@ func TestANCSOnPrivateBus(t *testing.T) {
 	if _, e := os.Stat(filepath.Join(dir, "iphone-bond")); e != nil {
 		t.Fatal(e)
 	}
+	if bat := wait("battery", nil); bat["v"] != float64(64) {
+		t.Fatal(bat)
+	}
 	// Exercise actionable notifications. Bit 3 is a positive action, not the historical flag.
 	read := func(uid uint32, a ...string) {
 		t.Helper()
@@ -291,6 +294,22 @@ func TestANCSOnPrivateBus(t *testing.T) {
 	detail := wait("detail", nil)
 	if detail["id"] != ring["id"] {
 		t.Fatal(detail)
+	}
+	// 2.1: decline from the Brick = ANCS Perform Notification Action, negative.
+	if detail["flags"] != float64(24) {
+		t.Fatal("call flags", detail)
+	}
+	fmt.Fprintf(in, "action %s 1\n", ring["id"])
+	select {
+	case req := <-m.writes:
+		if !bytes.Equal(req, performRequest(51, 1)) {
+			t.Fatalf("wrong action request: %x", req)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no Perform Notification Action")
+	}
+	if res := wait("action_result", nil); res["ok"] != true || res["id"] != ring["id"] {
+		t.Fatal(res)
 	}
 	m.send(np, []byte{2, 24, 1, 0, 51, 0, 0, 0})
 	if rem := wait("removed", nil); rem["id"] != ring["id"] {

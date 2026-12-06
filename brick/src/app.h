@@ -9,8 +9,8 @@
 #include <pthread.h>
 #include <time.h>
 
-#define DESK_VERSION "2.0"
-#define DESK_BUILD 20000
+#define DESK_VERSION "2.1-test1"
+#define DESK_BUILD 20901
 #define DESK_STR_(x) #x
 #define DESK_STR(x) DESK_STR_(x)
 #define DESK_SESSION_ID DESK_VERSION "-" DESK_STR(DESK_BUILD)
@@ -41,6 +41,8 @@ void theme_apply(void);
 /* ---------------- settings ---------------- */
 typedef struct {
 	int overlay, perf, th, glass, auto_pc, gnot, priv, alerts, dim, night, face, city, exit_mode, start, auto_wall, blur, wsrc, wh_topic, gallery_interval, bt_ancs, gallery_topic, desk_idle;
+	int wc[3], wc_sel;
+	int telex, tsync, wall_every;         /* 2.1: Telex keyboard, internet time, auto wallpaper interval */                   /* world clock cities (slots 2..4) and the selected slot */
 	char wall_id[160];
 	char ical_url[300], gcal_url[300];   /* calendar links: UI in v1.0, sync later */
 } Settings;
@@ -64,10 +66,10 @@ void settings_save(void);
 /* ---------------- devices / data ---------------- */
 typedef enum { SRC_AND, SRC_IOS, SRC_PC } Src;
 typedef enum { VIA_WIFI, VIA_PHONE_LINK, VIA_ANCS } LinkPath;
-typedef struct { bool on; char name[48]; int bat; char token[40]; } Phone;
+typedef struct { bool on; char name[48]; int bat; char token[40]; int chg; time_t alarm; int missed; char missed_from[96]; time_t missed_at; } Phone;   /* chg: 1 charging; alarm: next phone alarm (Android); missed: unseen missed calls in the phone's call log, -1 unknown */
 typedef struct {
 	char id[384], app[64], from[96], text[600], replied[200], icon_key[72];
-	Src src; LinkPath via; time_t t; bool read, reply_pending, selected; uint32_t reply_at; int kind; /* 0 msg 1 call 2 missed */ bool can_reply;
+	Src src; LinkPath via; time_t t; bool read, reply_pending, selected; uint32_t reply_at; int kind; /* 0 msg 1 call 2 missed 3 reminder */ bool can_reply;
 } Notif;
 #define NOTIF_MAX 60
 typedef struct { LinkPath via; unsigned flags; bool active, silent; char from[96], num[48], app[32], id[384]; Src src; uint32_t t0; } Call;
@@ -104,7 +106,7 @@ typedef struct { char id[200], name[96], src[96], path[400]; int kind,topic; /* 
 
 /* ---------------- app ---------------- */
 typedef enum { SEC_HOME, SEC_PC, SEC_NOTIF, SEC_DESK } Sec;
-typedef enum { SH_NONE, SH_QUICK, SH_SET, SH_CONFIRM, SH_SUM, SH_REPLY, SH_EXIT, SH_PAIR, SH_TOPICS, SH_CAL, SH_WALL, SH_AGENDA, SH_ENTRY, SH_ABOUT, SH_OTA, SH_WIFI, SH_IPHONE } SheetType;
+typedef enum { SH_NONE, SH_QUICK, SH_SET, SH_CONFIRM, SH_SUM, SH_REPLY, SH_EXIT, SH_PAIR, SH_TOPICS, SH_CAL, SH_WALL, SH_AGENDA, SH_ENTRY, SH_ABOUT, SH_OTA, SH_WIFI, SH_IPHONE, SH_REMIND } SheetType;
 typedef struct { SheetType type; int i; int danger; char title[96], text[200], ok[40]; void (*fn)(void); int ni; char reply_id[384]; Src reply_src; } Sheet;
 
 typedef struct {
@@ -125,7 +127,10 @@ typedef struct {
 	char res[400], data[400], pics[400];   /* resource dir, data dir, wallpaper dir */
 	bool shift;
 	bool amb; uint32_t amb_t;            /* Desk ambient mode: only the chosen view stays on screen */
-	struct { int phase, preset, mins, done_today, sessions, streak; bool run, block; uint32_t left_ms, total_ms; time_t day; int focus_min_today; } fo;
+	struct { int phase, preset, mins, done_today, sessions, streak; bool run, block; uint32_t left_ms, total_ms; time_t day; int focus_min_today;
+		int mode;                                     /* 2.1: 0..2 presets, 3 countdown, 4 stopwatch */
+		int cd_mins; bool cd_run; uint32_t cd_left, cd_total;
+		bool sw_run; uint32_t sw_ms, laps[8]; int nlaps; } fo;
 } App;
 extern App S;
 
@@ -200,6 +205,26 @@ void sheet_confirm(const char*,const char*,const char*,int,void (*)(void));
 void sheet_open(SheetType t); void sheet_close(void); void scr_sheet(void); void key_sheet(Key k);
 void scr_boot(void);
 extern const char *FACES[]; extern const int FACE_N;
+bool phone_charging(Src s);
+int brick_battery(void); bool brick_charging(void);
+bool music_peek(Src src, char *title, size_t n, char *artist, size_t m, int *state);
+time_t phone_next_alarm(void);
+int missed_calls(Src s, char *who, size_t n, time_t *at);   /* 2.1: per phone; -1 = phone not connected */
+void face_nixie(struct tm *q); void face_lcd(struct tm *q); void face_words(struct tm *q); void face_info(struct tm *q); void face_world(struct tm *q);
+void face_world_key(Key k);
+/* notes.c (2.1) */
+void notes_load(void); void notes_tick(void); void scr_notes(void); void key_notes(Key k); bool notes_modal(void);
+void notes_hints(const char *h[][2], int *n);
+const char *note_next_line(char *b, size_t n);
+bool note_next_parts(char *when, size_t wn, char *task, size_t tn, char *place, size_t pn);
+bool notes_done_id(int id, char *msg, size_t cap); bool notes_snooze_id(int id, char *msg, size_t cap);
+float notes_remind_body(float x, float y, float w, bool draw); void notes_remind_key(Key k);
+void time_sync_apply(time_t truth, int src); const char *time_sync_line(char *b, size_t n);
+int desk_tab_pos(int tab);
+/* photopool.c (2.1): Wallhaven photo pools for the automatic wallpaper modes */
+const char *auto_photo(void); const char *weather_photo(const char *k); void wall_bg_key(char *k, size_t n);
+const char *auto_photo_line(char *b, size_t n); const char *wall_every_name(void);
+const char *wx_photo(const char *cond); const char *wx_photo_key(const Weather *d);
 
 /* fx.c */
 void fx_set(const char *kind, float wind, float intensity, int clouds, float sx, float sy);
@@ -228,6 +253,7 @@ const char *next_event(char *buf, size_t n);
 const char *dshort(time_t t, char *buf);
 extern const char *LM[], *DOW[], *DOWS[];
 void cal_store(const CalEvent *e, int n, const CalNote *no, int nn, const char *from); void cal_load(void); bool cal_has_sync(void);
+int agenda_with_notes(CalEvent *out, int max);   /* notes.c: Google events + Brick notes */
 
 /* data.c — weather, wallpapers, music, settings */
 extern const char *WX_PV[];

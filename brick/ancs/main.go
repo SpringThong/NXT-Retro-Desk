@@ -68,6 +68,9 @@ type reader struct {
 	icons         chan iconJob
 	released      chan struct{}
 	commands      chan mediaCommand
+	actions       chan ancsAction
+	battery       int
+	batteryAt     time.Time
 	music         ams
 	names         map[string]string
 	lookupID      string
@@ -115,6 +118,7 @@ func (r *reader) state(s string) {
 	emit(msg{"t": "state", "text": s, "on": r.subscribed, "raw": r.raw, "complete": r.complete})
 }
 func (r *reader) reset() {
+	r.battery, r.batteryAt = -1, time.Time{}
 	if r.device != "" || r.subscribed {
 		emit(msg{"t": "disconnect"})
 	}
@@ -463,7 +467,7 @@ func (r *reader) notification(e event) {
 		return
 	}
 	if e.Category == 1 && e.Kind == 0 {
-		emit(msg{"t": "ring", "id": r.id(e)})
+		emit(msg{"t": "ring", "id": r.id(e), "flags": e.Flags})
 	}
 	for i := range r.queue {
 		if r.queue[i].UID == e.UID {
@@ -561,6 +565,8 @@ func (r *reader) run(ctx context.Context, pair bool) error {
 			log.Printf("BLE advertising released")
 		case cmd := <-r.commands:
 			r.commandMusic(cmd)
+		case a := <-r.actions:
+			r.perform(a)
 		case <-r.forgetCh:
 			var o objectMap
 			if err := r.call("/", objects+".GetManagedObjects").Store(&o); err == nil {
@@ -677,6 +683,10 @@ func (r *reader) run(ctx context.Context, pair bool) error {
 				}
 				poll = now.Add(period)
 			}
+			if r.subscribed && now.After(r.batteryAt) {
+				r.batteryAt = now.Add(time.Minute)
+				r.readBattery()
+			}
 		}
 	}
 }
@@ -706,8 +716,9 @@ func runHelper(connect func() (*dbus.Conn, error)) {
 	covers := make(chan coverJob, 4)
 	go coverWorker(ctx, os.Args[1], covers)
 	commands := make(chan mediaCommand, 4)
+	actions := make(chan ancsAction, 4)
 	forget := make(chan struct{}, 1)
-	r := &reader{data: os.Args[1], icons: icons, covers: covers, forgetCh: forget, pairing: p, commands: commands, names: make(map[string]string)}
+	r := &reader{data: os.Args[1], icons: icons, covers: covers, forgetCh: forget, pairing: p, commands: commands, actions: actions, battery: -1, names: make(map[string]string)}
 	r.radio = &pairRadio{run: mgmtCommand, controller: -1, marker: filepath.Join(os.Args[1], "bredr-off")}
 	// A previous helper may have died inside a pairing window: give Classic back.
 	r.radio.recover()
@@ -723,6 +734,14 @@ func runHelper(connect func() (*dbus.Conn, error)) {
 			if s.Text() == "forget" {
 				select {
 				case forget <- struct{}{}:
+				default:
+				}
+				continue
+			}
+			var act ancsAction
+			if _, e := fmt.Sscanf(s.Text(), "action %s %d", &act.id, &act.action); e == nil && (act.action == 0 || act.action == 1) {
+				select {
+				case actions <- act:
 				default:
 				}
 				continue

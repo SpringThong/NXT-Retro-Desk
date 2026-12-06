@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Test builds before a release: a push to test-v2.1 builds the NX Redux package
+# and the signed APK and puts them in a *draft pre-release* named after the
+# version in brick/src/app.h (e.g. v2.1-test1). Nothing is published and the
+# OTA manifest is not touched, so devices never see a test build.
+name: test-build
+on:
+  push:
+    branches: [test-v2.1]
+  workflow_dispatch: {}
+concurrency: { group: test-v2.1, cancel-in-progress: true }
+permissions: { contents: write }
+env:
+  APK_SHA1: '3D:6B:83:B5:9F:53:8D:CD:81:ED:A4:93:49:49:8E:CA:58:65:9D:33'
+jobs:
+  brick:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: TrimUI tg5040 toolchain (pinned, checked)
+        run: |
+          curl -fsSL -o gcc.tar.xz https://github.com/LoveRetro/gcc-arm-8.3-aarch64-tg5040/releases/download/v8.3.0-20260204-190602-d37268f5/gcc-8.3.0-aarch64-nextui-linux-gnu-x86_64-host.tar.xz
+          echo "d4ac4ef1968668f93f625f2b226c69d74739ae58ff640d2ce3aaae6b4d1b93d3  gcc.tar.xz" | sha256sum -c
+          curl -fsSL -o sdk.tgz https://github.com/trimui/toolchain_sdk_smartpro/releases/download/20231018/SDK_usr_tg5040_a133p.tgz
+          echo "b6b615d03204e9d9bb1a91c31de0c3402434f6b8fc780743fa88a5f1da6f3c79  sdk.tgz" | sha256sum -c
+          mkdir -p $HOME/tg5040/compiler && tar -xJf gcc.tar.xz -C $HOME/tg5040/compiler --strip-components=2
+          mkdir -p $HOME/tg5040/compiler/aarch64-nextui-linux-gnu/libc && chmod -R u+w $HOME/tg5040/compiler/aarch64-nextui-linux-gnu/libc && tar -xzf sdk.tgz -C $HOME/tg5040/compiler/aarch64-nextui-linux-gnu/libc
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.23.x' }
+      - run: sudo apt-get install -y libfreetype-dev libpng-dev libssl-dev zlib1g-dev
+      - name: Host checks (UI harness)
+        continue-on-error: true
+        run: |
+          set -eu
+          make -C brick host
+          gcc -O1 -Wall -o /tmp/check_telex tools/tests/check_telex.c brick/src/telex.c && /tmp/check_telex
+          for t in check_bgact check_notes check_photopool check_layout; do echo "== $t"; python3 tools/tests/$t.py | tail -1; done
+      - run: python3 tools/build-release.py --tg5040 $HOME/tg5040/compiler
+      - uses: actions/upload-artifact@v4
+        with: { name: brick, path: dist/*_NXRedux.zip }
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Signing key from secrets
+        env: { KEY_B64: '${{ secrets.NXT_DESK_KEYSTORE_B64 }}' }
+        run: |
+          [ -n "$KEY_B64" ] || { echo "::error::Thiếu secret NXT_DESK_KEYSTORE_B64"; exit 1; }
+          printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/nxt-desk.jks"
+          echo "NXT_DESK_KEYSTORE_FILE=$RUNNER_TEMP/nxt-desk.jks" >> "$GITHUB_ENV"
+      - run: gradle -p android assembleRelease testReleaseUnitTest lintRelease
+        env:
+          NXT_DESK_KEYSTORE_PASSWORD: '${{ secrets.NXT_DESK_KEYSTORE_PASSWORD }}'
+          NXT_DESK_KEY_ALIAS: '${{ secrets.NXT_DESK_KEY_ALIAS }}'
+          NXT_DESK_KEY_PASSWORD: '${{ secrets.NXT_DESK_KEY_PASSWORD }}'
+      - name: Check APK certificate
+        run: |
+          set -eu
+          V=$(grep -o 'DESK_VERSION "[^"]*"' brick/src/app.h | cut -d'"' -f2)
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n1)
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner
+          "$SIGNER" verify --print-certs "$APK" | tee cert.txt
+          grep -qi "SHA-1 digest: $(echo "$APK_SHA1" | tr -d ':' | tr 'A-F' 'a-f')" cert.txt || { echo "::error::APK không ký bằng khóa 2.0"; exit 1; }
+          cp "$APK" "NXT_Desk_Android_v$V.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: NXT_Desk_Android_v*.apk }
+  draft:
+    needs: [brick, android]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dl }
+      - name: Draft pre-release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -eu
+          V=$(grep -o 'DESK_VERSION "[^"]*"' brick/src/app.h | cut -d'"' -f2); TAG="v$V"
+          mkdir -p dist && cp dl/brick/* dl/android/* dist/ && cp "docs/TEST_v$V.md" dist/
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "::error::$TAG đã công khai, không ghi đè"; exit 1; }
+            gh release delete "$TAG" -y
+          fi
+          gh release create "$TAG" dist/* --draft --prerelease --title "NXT Retro Desk $V (bản thử)" --notes-file "docs/TEST_v$V.md" --target "$GITHUB_SHA"

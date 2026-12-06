@@ -75,6 +75,19 @@ static int hr_line(HttpReader *r,char *out,int max){int n=0;while(n<max-1){char 
 typedef struct{char *data;size_t len,cap;FILE *file;} HttpBody;
 static int body_append(HttpBody *b,const void *data,size_t n){if(b->len+n>(b->file?(64u<<20):(20u<<20)))return -1;if(b->file){if(fwrite(data,1,n,b->file)!=n)return -1;}else{if(b->len+n+1>b->cap){size_t cap=b->cap?b->cap:65536;while(cap<b->len+n+1)cap*=2;char *p=realloc(b->data,cap);if(!p)return -1;b->data=p;b->cap=cap;}memcpy(b->data+b->len,data,n);}b->len+=n;return 0;}
 /* fetch url into memory or a file; follows up to 4 redirects; handles chunked bodies */
+/* "Date: Mon, 07 Dec 2026 10:00:00 GMT" → handed to the main thread through two atomics */
+volatile long long http_date_utc; volatile uint32_t http_date_ms;
+static void http_date_seen(const char *v) {
+	static const char *MON[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+	char mon[4] = ""; int d, y, h, mi, se;
+	if (sscanf(v, " %*[A-Za-z], %d %3s %d %d:%d:%d", &d, mon, &y, &h, &mi, &se) != 6) return;
+	int m = -1; for (int i = 0; i < 12; i++) if (!strcmp(mon, MON[i])) m = i;
+	if (m < 0 || y < 2024 || y > 2100) return;
+	/* days from civil (UTC), no timegm needed */
+	int yy = y - (m < 2), era = yy / 400, yoe = yy - era * 400, mp = (m + 10) % 12, doy = (153 * mp + 2) / 5 + d - 1, doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	long long days = (long long)era * 146097 + doe - 719468;
+	http_date_ms = now_ms(); __atomic_store_n(&http_date_utc, days * 86400 + h * 3600 + mi * 60 + se, __ATOMIC_RELEASE);
+}
 static int http_fetch(const char *url, char **body, size_t *len, FILE *out, int timeout_s, int depth) {
 	#ifdef HOST
     if(getenv("NXT_DESK_OFFLINE") && strncmp(url,"http://127.0.0.1:",17)) return -1;
@@ -104,6 +117,7 @@ static int http_fetch(const char *url, char **body, size_t *len, FILE *out, int 
 		char *v = l + 2;
 		if (!strncasecmp(v, "Transfer-Encoding:", 18) && strstr(v, "chunked") && strstr(v, "chunked") < strstr(v, "\r\n")) chunked = true;
 		if (!strncasecmp(v, "Content-Length:", 15)) clen = atol(v + 15);
+		if (tls && !strncasecmp(v, "Date:", 5)) http_date_seen(v + 5);   /* 2.1: internet time from a verified HTTPS reply */
 		if (!strncasecmp(v, "Location:", 9)) { char *s = v + 9; while (*s == ' ') s++; size_t n = strcspn(s, "\r\n"); if (n < sizeof loc) { memcpy(loc, s, n); loc[n] = 0; } }
 	}
 	if (status >= 300 && status < 400 && loc[0]) {
@@ -246,7 +260,10 @@ static void on_message(Client *c, cJSON *m) {
 		if (!strcmp(op, "ring")){asset_map_app(src,c->role,js(m,"app","Cuộc gọi"),js(m,"icon",""));call_incoming(src, js(m, "app", "Cuộc gọi"), js(m, "from", "Không rõ"), js(m, "num", ""));if(S.call.src==src&&!strcmp(S.call.app,js(m,"app","Cuộc gọi")))snprintf(S.call.id,sizeof S.call.id,"%s",js(m,"id",""));}
 		else if (S.call.active && S.call.src == src && (!S.call.id[0] || !strcmp(S.call.id,js(m,"id",""))) && (!strcmp(js(m,"app",S.call.app),S.call.app))) call_end((int)jf(m, "how", 0));
 	}
-	else if (!strcmp(t, "bat")) { if (src != SRC_PC && S.ph[src].bat != (int)jf(m,"v",0)) { S.ph[src].bat = (int)jf(m, "v", 0); chrome_kick(); } }
+	else if (!strcmp(t, "bat")) { if (src != SRC_PC) { int chg = (int)jf(m, "chg", -1); if (S.ph[src].bat != (int)jf(m,"v",0) || S.ph[src].chg != chg) { S.ph[src].bat = (int)jf(m, "v", 0); S.ph[src].chg = chg; chrome_kick(); } } }
+	else if (!strcmp(t, "missed")) { if (src == SRC_AND) { Phone *p = &S.ph[src]; p->missed = (int)jf(m, "n", 0); snprintf(p->missed_from, sizeof p->missed_from, "%s", js(m, "from", "")); p->missed_at = (time_t)(jf(m, "at", 0) / 1000); dirty(); } }
+	else if (!strcmp(t, "time")) { double ms = jf(m, "now", 0); if (ms > 1.7e12) time_sync_apply((time_t)(ms / 1000), 1); }
+	else if (!strcmp(t, "alarm")) { if (src != SRC_PC) { S.ph[src].alarm = (time_t)(jf(m, "at", 0) / 1000); dirty(); } }
 	else if(!strcmp(t,"ios"))return;
     else if(!strcmp(t,"spectrum")){cJSON *a=cJSON_GetObjectItem(m,"bands"),*sq=cJSON_GetObjectItem(m,"seq");uint64_t seq=cJSON_IsNumber(sq)?(uint64_t)sq->valuedouble:0;if(cJSON_GetArraySize(a)==28&&(!seq||seq>c->spectrum_seq)){float bins[28];bool valid=true;for(int i=0;i<28;i++){cJSON *v=cJSON_GetArrayItem(a,i);if(!cJSON_IsNumber(v)||!isfinite(v->valuedouble)){valid=false;break;}bins[i]=v->valuedouble;}if(valid){c->spectrum_seq=seq;extern void music_spectrum(Src,const float*,int);music_spectrum(c->role,bins,28);}}}
 	else if (!strcmp(t, "media")) {cJSON *seq=cJSON_GetObjectItem(m,"media_seq");if(cJSON_IsNumber(seq)&&seq->valuedouble>0){uint64_t v=(uint64_t)seq->valuedouble;if(v<=c->media_seq)return;c->media_seq=v;} extern void music_remote(Src, const char *, const char *, const char *, int, int, int, int); music_remote(c->role, js(m, "title", ""), js(m, "artist", ""), js(m, "album", ""), (int)jf(m, "state", 0), (int)jf(m, "pos", 0), (int)jf(m, "dur", 0), (int)jf(m, "vol", -1)); if(cJSON_GetObjectItem(m,"art"))music_remote_art(c->role,js(m,"art",""));music_remote_seek(c->role,cJSON_IsTrue(cJSON_GetObjectItem(m,"seek"))); if (c->role == SRC_PC) S.pc.playing = jf(m, "state", 0) == 1; }

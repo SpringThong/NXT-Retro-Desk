@@ -30,13 +30,15 @@ static const char *jstr(cJSON *o, const char *k, const char *def) { cJSON *v = c
 
 /* ======================= settings ======================= */
 void settings_load(void) {
-	Settings d = {.th = 0, .glass = 1, .auto_pc = 1, .gnot = 0, .priv = 0, .alerts = 1, .dim = 1, .night = 0, .face = 0, .city = 0, .exit_mode = 0, .start = 0, .auto_wall = 0, .blur = 0, .wsrc = 0, .wh_topic = 3, .gallery_topic=3, .gallery_interval=3, .desk_idle=10};
+	Settings d = {.th = 0, .glass = 1, .auto_pc = 1, .gnot = 0, .priv = 0, .alerts = 1, .dim = 1, .night = 0, .face = 0, .city = 0, .exit_mode = 0, .start = 0, .auto_wall = 0, .blur = 0, .wsrc = 0, .wh_topic = 3, .gallery_topic=3, .gallery_interval=3, .desk_idle=10, .wc = {0, 1, 2}, .telex = 1, .tsync = 1, .wall_every = 1};
 	snprintf(d.wall_id, sizeof d.wall_id, "b:karst"); ST = d;
 	char p[520]; path(p, sizeof p, "settings.json"); char *s = slurp(p, NULL); if (!s) return;
 	cJSON *j = cJSON_Parse(s); free(s); if (!j) return;
 #define I(k) ST.k = jint(j, #k, ST.k)
-	I(overlay); I(perf); I(th); I(glass); I(auto_pc); I(gnot); I(priv); I(alerts); I(dim); I(night); I(face); I(city); I(exit_mode); I(start); I(auto_wall); I(blur); I(wsrc); I(wh_topic); I(gallery_interval); I(gallery_topic); I(desk_idle);
+	I(overlay); I(perf); I(th); I(glass); I(auto_pc); I(gnot); I(priv); I(alerts); I(dim); I(night); I(face); I(city); I(exit_mode); I(start); I(auto_wall); I(blur); I(wsrc); I(wh_topic); I(gallery_interval); I(gallery_topic); I(desk_idle); I(telex); I(tsync); I(wall_every);
 #undef I
+	ST.telex = !!ST.telex; ST.tsync = !!ST.tsync; if (ST.wall_every < 0 || ST.wall_every > 3) ST.wall_every = 1;
+	for (int i = 0; i < 3; i++) { char k[8]; snprintf(k, sizeof k, "wc%d", i); ST.wc[i] = jint(j, k, ST.wc[i]); if (ST.wc[i] < 0 || ST.wc[i] > 63) ST.wc[i] = i; }
 	if(ST.bt_ancs!=0&&ST.bt_ancs!=1)ST.bt_ancs=0;
  if(ST.desk_idle!=0&&ST.desk_idle!=5&&ST.desk_idle!=10&&ST.desk_idle!=15&&ST.desk_idle!=30&&ST.desk_idle!=60)ST.desk_idle=10;
 	if (jint(j, "loc_v", 0) < 2) ST.city = 0;
@@ -52,8 +54,9 @@ void settings_load(void) {
 void settings_save(void) {
 	cJSON *j = cJSON_CreateObject();
 #define I(k) cJSON_AddNumberToObject(j, #k, ST.k)
-	I(overlay); I(perf); I(th); I(glass); I(auto_pc); I(gnot); I(priv); I(alerts); I(dim); I(night); I(face); I(city); I(exit_mode); I(start); I(auto_wall); I(blur); I(wsrc); I(wh_topic); I(gallery_interval); I(gallery_topic); I(desk_idle);
+	I(overlay); I(perf); I(th); I(glass); I(auto_pc); I(gnot); I(priv); I(alerts); I(dim); I(night); I(face); I(city); I(exit_mode); I(start); I(auto_wall); I(blur); I(wsrc); I(wh_topic); I(gallery_interval); I(gallery_topic); I(desk_idle); I(telex); I(tsync); I(wall_every);
 #undef I
+	for (int i = 0; i < 3; i++) { char k[8]; snprintf(k, sizeof k, "wc%d", i); cJSON_AddNumberToObject(j, k, ST.wc[i]); }
 	cJSON_AddNumberToObject(j, "loc_v", 2); cJSON_AddStringToObject(j, "wall_id", ST.wall_id); cJSON_AddStringToObject(j, "ical_url", ST.ical_url); cJSON_AddStringToObject(j, "gcal_url", ST.gcal_url);
 	char *s = cJSON_Print(j); char p[520]; path(p, sizeof p, "settings.json"); if (s) spit(p, s); free(s); cJSON_Delete(j);
 }
@@ -128,10 +131,13 @@ void notif_push_via(Src src,const char *app,const char *from,const char *text,co
 	S.last_input = now_ms(); S.dim = false;
 	ban_push_via(app,from,text,app_color(app),src,0,via);
 }
+static unsigned call_pre_flags;static char call_pre_id[384];
+void call_preset(const char *id,unsigned flags){call_pre_flags=flags;snprintf(call_pre_id,sizeof call_pre_id,"%s",id);}
 void call_incoming(Src src,const char *app,const char *from,const char *num){call_incoming_via(src,app,from,num,src==SRC_IOS?VIA_PHONE_LINK:VIA_WIFI);}
 void call_incoming_via(Src src,const char *app,const char *from,const char *num,LinkPath via){
 	if (S.call.active){if(S.call.src==src&&(!strcmp(S.call.app,app)||!strcmp(S.call.from,"Số ẩn")||!strcmp(S.call.from,"Chưa xác định người gọi")||!strcmp(S.call.from,"Không rõ"))){bool renamed=strcmp(S.call.from,from)!=0;S.call.via=via;snprintf(S.call.from,sizeof S.call.from,"%s",from);snprintf(S.call.app,sizeof S.call.app,"%s",app);snprintf(S.call.num,sizeof S.call.num,"%s",num);if(renamed&&hidden()){Notif n={.src=src,.kind=1,.via=via};snprintf(n.app,sizeof n.app,"%s",app);snprintf(n.from,sizeof n.from,"%s",from);snprintf(n.text,sizeof n.text,"Cuộc gọi đến · mở Desk để xem");snprintf(n.icon_key,sizeof n.icon_key,"%s",asset_app_icon(src,app));osd_publish(&n);}dirty();ov_kick();}return;}
 	memset(&S.call, 0, sizeof S.call); S.call.active = true; S.call.src = src;S.call.via=via; S.call.t0 = now_ms();
+	S.call.flags=call_pre_flags;snprintf(S.call.id,sizeof S.call.id,"%s",call_pre_id);call_pre_flags=0;call_pre_id[0]=0;
 	snprintf(S.call.app, sizeof S.call.app, "%s", app); snprintf(S.call.from, sizeof S.call.from, "%s", from); snprintf(S.call.num, sizeof S.call.num, "%s", num);
 	if (hidden()) { hw_notify(src, 1); Notif n={.src=src,.kind=1,.via=via};snprintf(n.app,sizeof n.app,"%s",app);snprintf(n.from,sizeof n.from,"%s",from);snprintf(n.text,sizeof n.text,"Cuộc gọi đến · mở Desk để xem");snprintf(n.icon_key,sizeof n.icon_key,"%s",asset_app_icon(src,app));osd_publish(&n); } else { S.dim = false; S.last_input = now_ms(); }
 	call_show();
@@ -325,6 +331,7 @@ const char *wx_photo(const char *cond) {
 	time_t t = time(NULL); struct tm q; localtime_r(&t, &q);
 	snprintf(out, sizeof out, "%s/%s", dir, names[(q.tm_yday * 24 + q.tm_hour) % n]); return out;
 }
+const char *wx_photo_query(const char *cond) { for (int i = 0; i < WXQ_N; i++) if (cond && !strcmp(WXQ[i].k, cond)) return WXQ[i].q; return NULL; }
 const char *wx_photo_name(const char *cond) { for (int i = 0; i < WXQ_N; i++) if (cond && !strcmp(WXQ[i].k, cond)) return WXQ[i].n; return ""; }
 
 /* ======================= wallpapers ======================= */
@@ -572,6 +579,16 @@ static unsigned brick_caps;
 static int music_link, music_link_latest;
 int music_session_snapshot(MusicResponseWire *r);
 int music_brick_link(void){return music_link;}
+bool phone_charging(Src s){return s!=SRC_PC&&S.ph[s].on&&S.ph[s].chg==1;}
+/* Android: the phone's own call log (unseen missed calls); iPhone: ANCS "missed call" notifications not yet read */
+int missed_calls(Src s,char *who,size_t n,time_t *at){
+	if(s==SRC_PC||!S.ph[s].on)return -1;
+	if(who&&n)who[0]=0;if(at)*at=0;
+	if(s==SRC_AND&&S.ph[s].missed>=0){if(who&&n)snprintf(who,n,"%s",S.ph[s].missed_from);if(at)*at=S.ph[s].missed_at;return S.ph[s].missed;}
+	int c=0;for(int i=0;i<S.nN;i++){const Notif *x=&S.notifs[i];if(x->src!=s||x->kind!=2||x->read)continue;if(!c){if(who&&n)snprintf(who,n,"%s",x->from);if(at)*at=x->t;}c++;}
+	return c;
+}
+time_t phone_next_alarm(void){time_t a=S.ph[SRC_AND].on?S.ph[SRC_AND].alarm:0;return a>time(NULL)?a:0;}
 static MusicResponseWire music_latest;
 static int music_status=-1, music_pending;
 static void *music_worker(void *unused) { (void)unused;for(;;){
@@ -637,6 +654,8 @@ void music_bands(float *out,int n){
 static bool remote_seek[4];
 static int source_for(Src src){return src==SRC_PC?1:src==SRC_AND?2:3;}
 void music_remote_seek(Src src,bool can){remote_seek[source_for(src)]=can;}
+static MusicSnap remote_music[4];
+bool music_peek(Src src,char *title,size_t n,char *artist,size_t m,int *state){const MusicSnap *s=&remote_music[source_for(src)];if(!s->ok||!s->title[0])return false;snprintf(title,n,"%s",s->title);snprintf(artist,m,"%s",s->artist);if(state)*state=s->state;return true;}
 static unsigned long long media_id(void){static unsigned command_id;return (unsigned long long)time(NULL)*1000000ull+(now_ms()%1000)*1000ull+(++command_id%1000);}
 void music_cmd(int cmd, int value) {
 	if (music_src == 0) {
@@ -697,7 +716,6 @@ void music_seek(int seconds){
 	toast(seconds>0?"Tua tới %d giây":"Tua lùi %d giây",seconds>0?seconds:-seconds);
 	if(!session_hidden())dirty();
 }
-static MusicSnap remote_music[4];
 static char cover_keys[4][72];
 static char remote_cover[72];
 void music_select(int source){
@@ -746,7 +764,8 @@ void data_tick(void) {
 	perf_tick();
 	uint32_t n = now_ms();
     extern void bt_ancs_poll(void),osd_tick(void);bt_ancs_poll();osd_tick();
-    if(session_hidden()){if(S.call.active&&S.call.via!=VIA_ANCS&&n-S.call.t0>45000)call_end(2);focus_tick();return;}
+    notes_tick();
+    if(session_hidden()){extern void bgact_tick(void);bgact_tick();if(S.call.active&&S.call.via!=VIA_ANCS&&n-S.call.t0>45000)call_end(2);focus_tick();return;}
     music_key_tick();
     for(int i=0;i<S.nN;i++)if(S.notifs[i].reply_pending&&n-S.notifs[i].reply_at>8000){S.notifs[i].reply_pending=false;S.notifs[i].replied[0]=0;toast("Chưa nhận được xác nhận trả lời · kiểm tra điện thoại");dirty();}
 	if (wx_changed) { wx_changed = 0; bg_for_screen(); dirty(); }

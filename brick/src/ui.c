@@ -10,6 +10,10 @@
 TStyle sty(FontId f, float cq, int w) { TStyle s = {f, U(cq), w, 0, 0, 1.35f}; return s; }
 TStyle ui(float cq, int w) { return sty(T()->fu, cq, w); }
 TStyle num(float cq) { TStyle s = sty(T()->fn, cq, T()->fnw); s.flags = T_TAB; s.lh = 1; return s; }
+static int brick_bat=82,brick_chg;static uint32_t brick_bat_at;
+static void brick_bat_read(void){if(brick_bat_at&&now_ms()-brick_bat_at<=15000)return;brick_bat_at=now_ms();FILE *f=fopen("/sys/class/power_supply/axp2202-battery/capacity","r");if(f){if(fscanf(f,"%d",&brick_bat)!=1)brick_bat=82;fclose(f);}f=fopen("/sys/class/power_supply/axp2202-battery/status","r");if(f){char s[24]={0};brick_chg=fgets(s,sizeof s,f)&&!strncmp(s,"Charging",8);fclose(f);}}
+int brick_battery(void){brick_bat_read();return brick_bat;}
+bool brick_charging(void){brick_bat_read();return brick_chg;}
 float txt(TStyle s, float x, float y, float maxw, uint32_t col, const char *str) { return text_draw(S.cv, s, x, y, maxw, col, str); }
 float txt_c(TStyle s, float cx, float y, uint32_t col, const char *str) { s.flags |= T_CENTER; return text_draw(S.cv, s, cx, y, 0, col, str); }
 void icon(const char *n, float x, float y, float size, uint32_t col) { icon_draw(S.cv, n, x, y, size, col); }
@@ -249,7 +253,9 @@ void draw_floor_lines(void) {
 
 static const char *SEC_NAME[] = {"NXT Retro Desk", "PC", "Thông báo", "Desk"};
 static const char *SEC_ICON[] = {"gear", "pc", "bell", "clock"};
-static const char *TABS[4][7] = {{0}, {"Tổng quan", "Chi tiết", "Điều khiển"}, {"Tất cả", "Android", "iPhone", "PC"}, {"Đồng hồ", "Thời tiết", "Nghe nhạc", "Tập trung", "Thư viện ảnh"}};
+static const char *TABS[4][7] = {{0}, {"Tổng quan", "Chi tiết", "Điều khiển"}, {"Tất cả", "Android", "iPhone", "PC"}, {"Đồng hồ", "Thời tiết", "Nghe nhạc", "Tập trung", "Ghi chú", "Thư viện ảnh"}};
+/* Desk tabs keep their 1.x numbers: 0 clock 1 weather 2 music 4 focus 6 notes 5 gallery */
+int desk_tab_pos(int tab) { static const int P[7] = {0, 1, 2, 5, 3, 5, 4}; return tab >= 0 && tab < 7 ? P[tab] : 0; }
 int tab_count(Sec s) { int n = 0; while (n < 6 && TABS[s][n]) n++; return n; }
 
 void draw_status(void) {
@@ -271,7 +277,7 @@ void draw_status(void) {
 	TStyle st = ui(fs, 400); char buf[64]; float rx = W_ - U(3.6f);
 	time_t now = time(NULL); struct tm lt; localtime_r(&now, &lt); snprintf(buf, sizeof buf, "%02d:%02d", lt.tm_hour, lt.tm_min);
 	rx -= text_w(st, buf); txt(st, rx, y, 0, t->ink, buf); rx -= U(1.6f);
-	static int bat=82;static uint32_t bat_at;if(!bat_at||now_ms()-bat_at>15000){bat_at=now_ms();FILE *f=fopen("/sys/class/power_supply/axp2202-battery/capacity","r");if(f){if(fscanf(f,"%d",&bat)!=1)bat=82;fclose(f);}}
+	int bat=brick_battery();
 	snprintf(buf, sizeof buf, "%d%%", bat); rx -= text_w(st, buf); txt(st, rx, y, 0, t->ink, buf);
 	rx -= U(.5f) + U(3.6f); float by = h / 2 - U(.9f);
 	g_rrect_stroke(c, rx, by, U(3.6f), U(1.8f), U(.5f), U(.25f), t->ink); g_rrect(c, rx + U(.5f), by + U(.5f), (U(3.6f) - U(1)) * bat / 100.f, U(.8f), U(.2f), t->ink);
@@ -292,7 +298,7 @@ void draw_status(void) {
 
 void draw_tabs(void) {
 	if (S.sec == SEC_HOME) return;
-	const Theme *t = T(); Canvas *c = S.cv; int n = tab_count(S.sec), cur = S.tab[S.sec];if(S.sec==SEC_DESK&&cur>=4)cur--;
+	const Theme *t = T(); Canvas *c = S.cv; int n = tab_count(S.sec), cur = S.tab[S.sec];if(S.sec==SEC_DESK)cur=desk_tab_pos(cur);
 	float x = U(3.6f), y = U(7.6f), h = U(5), kw;
 	keycap(x, y + (h - U(3.1f)) / 2, "L1", &kw); x += kw + U(1);
 	TStyle st = ui(2.05f, 600); float tabh = U(2.05f) * 1.35f + U(1.1f), gh = tabh + U(.9f), gy = y + (h - gh) / 2;

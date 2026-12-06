@@ -43,7 +43,7 @@ void bg_for_screen(void) {
 		int t = S.tab[SEC_DESK];
 		if (t == 0) { clock_bg(); return; }
 		if (t == 1) {   /* a real photo of this kind of sky when available, the illustrated scene otherwise */
-			Weather tmp; const Weather *d = wx_view(ST.city, &tmp); extern const char *wx_photo(const char *), *wx_photo_key(const Weather *); const char *ph = d ? wx_photo(wx_photo_key(d)) : NULL;
+			Weather tmp; const Weather *d = wx_view(ST.city, &tmp); const char *ph = d ? weather_photo(wx_photo_key(d)) : NULL;
 			if (ph) snprintf(k, sizeof k, "file:%s", ph); else snprintf(k, sizeof k, "scene:%s", d ? wx_scene(wx_kind(d)) : "cloud");
 			set_bg(k, 1); return;
 		}
@@ -51,10 +51,10 @@ void bg_for_screen(void) {
 		if (t == 3) { const Wall *x = (S.wN && S.wall_i >= 0 && S.wall_i < S.wN) ? &S.walls[S.wall_i] : w; snprintf(k, sizeof k, "wall:%s", x ? x->id : "b:karst"); set_bg(k, 2); return; }
 	}
 	/* blurBg(): the blurred layer behind PC, notifications and home */
-	if (ST.blur == 1 || ST.auto_wall==3) { Weather tmp; const Weather *d = wx_view(ST.city, &tmp); extern const char *wx_photo(const char *), *wx_photo_key(const Weather *); const char *ph = d ? wx_photo(wx_photo_key(d)) : NULL;
+	if (ST.blur == 1 || (ST.auto_wall == 3 && ST.blur == 0 && !auto_photo())) { Weather tmp; const Weather *d = wx_view(ST.city, &tmp); const char *ph = d ? weather_photo(wx_photo_key(d)) : NULL;
 		if (ph) snprintf(k, sizeof k, "file:%s", ph); else snprintf(k, sizeof k, "scene:%s", d ? wx_scene(wx_kind(d)) : "cloud"); set_bg(k, 0); }
 	else if (ST.blur == 2 && w) { snprintf(k, sizeof k, "rad:%06x:%06x:25:15:80", w->c0 & 0xffffff, w->c1 & 0xffffff); set_bg(k, 0); }
-	else { snprintf(k, sizeof k, "wall:%s", w ? w->id : "b:karst"); set_bg(k, 0); }
+	else { wall_bg_key(k, sizeof k); set_bg(k, 0); }
 }
 
 static void fx_for_screen(void) {
@@ -108,12 +108,13 @@ void hints_for(const char *h[][2], int *n) {
 		if (t == 0) H("L1/R1", "Chi tiết · Điều khiển"); else if (t == 1) H("L1/R1", "Đổi tab");
 		else if (S.ctl_r == 0) { H("←→", "Âm lượng"); H("A", "Tắt tiếng"); H("↓", "Nút khác"); } else { H("↑↓←→", "Chọn"); H("A", "Thực hiện"); }
 	} else if(S.sec==SEC_NOTIF){if(notif_multi_active()){H("↑↓","Di chuyển");H("A","Chọn/bỏ");H("X","Chọn tất cả");H("Y","Xóa đã chọn");H("B","Hủy chọn");*n=k;return;}H("↑↓","Chọn");H("A","Trả lời");H("X","Chọn nhiều");H("Y","Xóa");H("L1/R1","Lọc nguồn");}
+	else if (S.tab[SEC_DESK] == 6) { int m = 0; notes_hints(h, &m); *n = m; return; }
 	else switch (S.tab[SEC_DESK]) {
 		case 0: H("←→", "Đổi đồng hồ"); H("X", "Google Calendar"); break;
 		case 1: H("←→", "Thành phố"); H("A", "Làm mới"); break;
 		case 2: H("A", "Phát/Dừng"); H("←→", "Đổi bài · giữ: tua"); H("↑↓", "Âm lượng"); H("X", "Nguồn"); break;
 		case 5: H("A", "Toàn màn hình"); H("←→", "Đổi ảnh"); H("↑↓", "Thời gian"); H("X", "Chủ đề"); H("Y", "Tải ảnh"); break;
-		case 4: H("A", S.fo.run ? "Tạm dừng" : "Bắt đầu"); H("←→", "Chế độ"); H("↑↓", "Số phút"); H("X", S.fo.block ? "Bỏ chặn thông báo" : "Chặn thông báo"); H("Y", "Đặt lại"); break;
+		case 4: if (S.fo.mode == 3) { H("A", S.fo.cd_run ? "Tạm dừng" : "Bắt đầu"); H("←→", "Chế độ"); H("↑↓", "Số phút"); H("X", "Chọn nhanh"); H("Y", "Đặt lại"); } else if (S.fo.mode == 4) { H("A", S.fo.sw_run ? "Dừng" : "Bắt đầu"); H("←→", "Chế độ"); H("X", "Ghi vòng"); H("Y", "Đặt lại"); } else { H("A", S.fo.run ? "Tạm dừng" : "Bắt đầu"); H("←→", "Chế độ"); H("↑↓", "Số phút"); H("X", S.fo.block ? "Bỏ chặn thông báo" : "Chặn thông báo"); H("Y", "Đặt lại"); } break;
 		default: H("↑↓", "Chọn hàng"); H("←→", "Đổi"); H("A", "Đặt làm hình nền"); H("Y", ST.wsrc == 2 ? "Tải ảnh" : ST.wsrc == 1 ? "Quét lại" : "Thêm ảnh"); H("X", ST.wsrc == 2 ? "Chọn chủ đề" : "Nền thời tiết"); break;
 	}
 	H("B", "Màn hình chính"); *n = k;
@@ -136,19 +137,20 @@ void press(Key k) {
 	if (k == K_POWER) { S.dim = true; return; }
 	if (S.sh.type) { key_sheet(k); return; }
 	if (S.call.active && call_card_visible() && (k == K_A || k == K_B || k == K_Y) && call_key(k)) return;
+	if (S.sec == SEC_DESK && S.tab[SEC_DESK] == 6 && notes_modal() && !S.show) { key_notes(k); hint_show(); return; }
 	if ((S.shift || now_ms() < sel_arm) && (k == K_UP || k == K_DOWN)) { S.osd_vol = hw_volume(k == K_UP ? 1 : -1); S.osd_t = now_ms(); sel_arm = now_ms() + 1600; ov_kick(); return; }
 	if (k == K_SELECT) { sel_arm = now_ms() + 1600; toast("SELECT + ↑/↓ chỉnh âm lượng Brick"); return; }
 	if (k == K_MENU) { sheet_open(SH_QUICK); return; }
 	if (S.show) {if(k==K_B||k==K_START||k==K_A){S.show=false;bg_for_screen();hint_show();dirty();}else if(k==K_LEFT||k==K_RIGHT)key_gallery(k);return;}
 	if (S.sec == SEC_HOME) { if (k == K_B) { exit_app(); return; } key_home(k); hint_show(); return; }
-	if (k == K_L1 || k == K_R1) { if(S.sec==SEC_DESK){static const int order[]={0,1,2,4,5};int i=0;for(int j=0;j<5;j++)if(order[j]==S.tab[SEC_DESK])i=j;nav_dir=k==K_R1?1:-1;go(SEC_DESK,order[(i+(k==K_R1?1:4))%5]);return;}int n = TABN[S.sec]; nav_dir = k == K_R1 ? 1 : -1; go(S.sec, (S.tab[S.sec] + (k == K_R1 ? 1 : n - 1)) % n); return; }
+	if (k == K_L1 || k == K_R1) { if(S.sec==SEC_DESK){static const int order[]={0,1,2,4,6,5};int i=0;for(int j=0;j<6;j++)if(order[j]==S.tab[SEC_DESK])i=j;nav_dir=k==K_R1?1:-1;go(SEC_DESK,order[(i+(k==K_R1?1:5))%6]);return;}int n = TABN[S.sec]; nav_dir = k == K_R1 ? 1 : -1; go(S.sec, (S.tab[S.sec] + (k == K_R1 ? 1 : n - 1)) % n); return; }
 	if(S.sec==SEC_NOTIF&&notif_multi_active()&&(k==K_B||k==K_START)){notif_multi_cancel();hint_show();return;}
 	if (k == K_B || k == K_START) { nav_dir = -1; go(SEC_HOME, -1); return; }
 	
 	switch (S.sec) {
 		case SEC_PC: key_pc(S.tab[SEC_PC], k); break;
 		case SEC_NOTIF: key_notif(k); break;
-		case SEC_DESK: switch (S.tab[SEC_DESK]) { case 0: key_clock(k); break; case 1: key_weather(k); break; case 2: key_music(k); break; case 3: key_wall(k); break; case 5: key_gallery(k); break; default: key_focus(k); } break;
+		case SEC_DESK: switch (S.tab[SEC_DESK]) { case 0: key_clock(k); break; case 1: key_weather(k); break; case 2: key_music(k); break; case 3: key_wall(k); break; case 5: key_gallery(k); break; case 6: key_notes(k); break; default: key_focus(k); } break;
 		default: break;
 	}
 	hint_show();
@@ -207,10 +209,10 @@ int main(int argc, char **argv) {
 	paths();
 	char fd[520]; snprintf(fd, sizeof fd, "%s/fonts", S.res); if (font_init(fd)) { fprintf(stderr, "Desk: fonts missing in %s\n", fd); return 1; }
 	snprintf(fd, sizeof fd, "%s/icons", S.res); icon_init(fd);
-	settings_load();extern void bt_ancs_boot(void);bt_ancs_boot();
+	settings_load();S.ph[SRC_AND].bat=S.ph[SRC_IOS].bat=-1;S.ph[SRC_AND].missed=S.ph[SRC_IOS].missed=-1;extern void bt_ancs_boot(void);bt_ancs_boot();
 	int w = 1024, h = 768; if (plat_init(&w, &h)) return 1;
 	S.cv = cv_new(w, h);
-	theme_apply(); hw_init(); walls_scan(); notifs_load(); focus_load(); weather_init(); asset_start(); music_worker_start(); link_start();
+	theme_apply(); hw_init(); walls_scan(); notifs_load(); focus_load(); notes_load(); weather_init(); asset_start(); music_worker_start(); link_start();
 	S.booting = true; boot_end = now_ms() + 1400; S.last_input = now_ms(); S.lens_sec = -1;
 	compose_init();
 	uint32_t last = now_ms(); static Key pend[32];static uint32_t queued_at[32]; int pn = 0;

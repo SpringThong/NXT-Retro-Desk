@@ -55,7 +55,7 @@ static void render_ui(void) {
 		case SEC_HOME: scr_home(); break;
 		case SEC_PC: scr_pc(S.tab[SEC_PC]); break;
 		case SEC_NOTIF: scr_notif(); break;
-		case SEC_DESK: switch (S.tab[SEC_DESK]) { case 0: scr_clock(); break; case 1: scr_weather(); break; case 2: scr_music(); break; case 3: scr_wall(); break; case 5: scr_gallery(); break; default: scr_focus(); } break;
+		case SEC_DESK: switch (S.tab[SEC_DESK]) { case 0: scr_clock(); break; case 1: scr_weather(); break; case 2: scr_music(); break; case 3: scr_wall(); break; case 5: scr_gallery(); break; case 6: scr_notes(); break; default: scr_focus(); } break;
 	}
 	if (S.sh.type) {   /* freeze a blurred, dimmed copy of the screen (with its status bar and tabs) behind the sheet */
 		draw_status(); draw_tabs();

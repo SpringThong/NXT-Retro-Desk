@@ -7,8 +7,8 @@
 #include <string.h>
 #include <stdlib.h>
 
-const char *FACES[] = {"Hình nền", "Kim cổ điển", "Lật số", "Vòng sáng", "Lịch âm", "LED retro", "Lịch hẹn"};
-const int FACE_N = 7;
+const char *FACES[] = {"Hình nền", "Kim cổ điển", "Lật số", "Vòng sáng", "Lịch âm", "LED retro", "Lịch hẹn", "Nixie", "LCD", "Đồng hồ chữ", "Bảng thông tin", "Giờ thế giới"};
+const int FACE_N = 12;
 #define VX U(3.6f)
 #define VY U(13.6f)
 #define VW (W_ - U(7.2f))
@@ -25,11 +25,13 @@ static void tag(float x, float y, const char *s, int cls, float *adv) {
 /* ======================= CLOCK ======================= */
 void clock_bg(void) {
 	switch (ST.face) {
-		case 0: { const Wall *w = wall_current(); char k[220]; snprintf(k, sizeof k, "wall:%s", w ? w->id : "b:karst"); set_bg(k, 2); break; }
+		case 0: { char k[760]; wall_bg_key(k, sizeof k); set_bg(k, 2); break; }
 		case 1: set_bg("rad:3b3026:17120e:28:45:72", 0); break;
 		case 2: set_bg("rad:14202f:05080d:50:30:75", 0); break;
 		case 5: set_bg("lin:050607:0a0d0f", 0); break;
-		default: { const Wall *w = wall_current(); char k[220]; snprintf(k, sizeof k, "wall:%s", w ? w->id : "b:karst"); set_bg(k, 0); }
+		case 7: set_bg("rad:2b1b10:060302:50:42:80", 1); break;
+		case 8: set_bg("lin:2c3034:0c0e10", 1); break;
+		default: { char k[760]; wall_bg_key(k, sizeof k); set_bg(k, 0); }
 	}
 }
 static void face_name(void) {
@@ -46,10 +48,11 @@ static void f0(struct tm *q) {
 	uint32_t col = paper ? t->ink : 0xffffffff;
 	Lunar L = lunar(q->tm_mday, q->tm_mon + 1, q->tm_year + 1900);
 	Weather tmp; const Weather *d = wx_view(ST.city, &tmp);
-	const char *chips[3]; char c0[32]; int nc = 0;
+	const char *chips[4]; char c0[32], cn[240]; int nc = 0;
 	snprintf(c0, sizeof c0, "%d/%d âm lịch", L.d, L.m); chips[nc++] = c0;
 	if (d) { snprintf(c, sizeof c, "%.0f° %s · %s", d->t, wx_cond(d->code), CITIES[ST.city].n); chips[nc++] = c; }
-	next_event(e, sizeof e); chips[nc++] = e;
+	note_next_line(cn, sizeof cn); if (cn[0]) chips[nc++] = cn;   /* 2.1: the next Brick note, "15:00 · Họp nhóm" */
+	next_event(e, sizeof e); if (!cal_has_sync() && cn[0]) e[0] = 0; if (e[0]) chips[nc++] = e;
 	float x = VX + U(1), bottom = VY + VH - U(2);
 	float sh = U(2.1f) * 1.35f + U(1.2f), sy = bottom - sh, cx = x; TStyle cs = ui(2.1f, 400);
 	if (S.amb) sy = bottom + U(1.6f) - U(1);   /* ambient: only the time and the date stay */
@@ -205,6 +208,7 @@ static void f4(struct tm *q) {
 	snprintf(b, sizeof b, "Năm %s · ngày %s", year_name(L.y, b2), day_name(q->tm_mday, m, y, b3)); txt(ui(2.1f, 400), x + U(1.6f), yy + U(1.6f) + LBH() + U(3.1f) * 1.35f, lw - U(3.2f), t->ink, b);
 	yy += luh + U(1.2f); hup(x, yy, lw, 2, false, false); yy += 2 * (U(1.95f) * 1.35f + U(.5f)) + U(.3f);
 	char e[160]; next_event(e, sizeof e); snprintf(b, sizeof b, "%02d:%02d · %s", q->tm_hour, q->tm_min, e); txt(ui(1.85f, 400), x, yy, lw, t->mut, b);
+	{ char nb[240]; note_next_line(nb, sizeof nb); if (nb[0]) { yy += LBH(); snprintf(b, sizeof b, "Việc kế tiếp: %s", nb); txt(ui(1.85f, 600), x, yy, lw, t->ink, b); } }
 	/* month grid */
 	struct tm f = *q; f.tm_mday = 1; f.tm_hour = 12; mktime(&f); int off = (f.tm_wday + 6) % 7;
 	struct tm l = *q; l.tm_mon += 1; l.tm_mday = 0; l.tm_hour = 12; mktime(&l); int days = l.tm_mday;
@@ -266,12 +270,12 @@ static void f6(struct tm *q) {
 	y = top; TStyle h2 = ui(1.75f, 700);
 #define SH2(s) do { y += U(.5f); txt(h2, rx, y, rw, t->mut, s); y += U(1.75f) * 1.35f + U(.7f); } while (0)
 	SH2("Lịch hẹn");
-	CalEvent ev[32]; int ne = cal_events(ev, 32); float eh = U(.7f) * 2 + U(2.4f) * 1.1f + U(1.55f) * 1.35f;
+	CalEvent ev[32]; int ne = agenda_with_notes(ev, 32); float eh = U(.7f) * 2 + U(2.4f) * 1.1f + U(1.55f) * 1.35f;
 	if (!ne) { card(rx, y, rw, eh); txt(ui(2.05f, 600), rx + U(1.2f), y + U(.7f), rw - U(2.4f), t->ink, "Chưa có lịch hẹn"); txt(ui(1.6f, 400), rx + U(1.2f), y + U(.7f) + U(2.05f) * 1.35f, rw - U(2.4f), t->mut, cal_has_sync() ? "Không có sự kiện trong 30 ngày tới" : "Mở app NXT Desk trên Android để đồng bộ Google Calendar"); y += eh + U(.7f); }
 	for (int i = 0; i < ne && i < 3; i++) {
 		card(rx, y, rw, eh); float ex = rx + U(1.2f);
 		TStyle tb = ui(2.4f, 600); tb.lh = 1.1f; txt(tb, ex, y + U(.7f), 0, t->ink, ev[i].all_day?"Cả ngày":hm(ev[i].t, hb)); txt(ui(1.55f, 400), ex, y + U(.7f) + U(2.4f) * 1.1f, U(8.6f), t->mut, dshort(ev[i].t, d));
-		ex += U(8.6f) + U(1.2f); uint32_t cc = ev[i].src == 0 ? 0xff4f8cff : ev[i].src == 1 ? 0xffff9f0a : t->ac;
+		ex += U(8.6f) + U(1.2f); uint32_t cc = ev[i].src == 0 ? 0xff4f8cff : ev[i].src == 1 ? 0xffff9f0a : ev[i].src == 3 ? 0xffffb340 : t->ac;
 		g_rrect(S.cv, ex, y + U(.7f), U(.5f), eh - U(1.4f), U(.25f), cc); ex += U(.5f) + U(1.2f);
 		txt(ui(2.05f, 600), ex, y + U(.7f), rx + rw - U(1.2f) - ex, t->ink, ev[i].n);
 		snprintf(b, sizeof b, "%s%s%s", ev[i].w, ev[i].w[0] ? " · " : "", ev[i].cal); txt(ui(1.6f, 400), ex, y + U(.7f) + U(2.05f) * 1.35f, rx + rw - U(1.2f) - ex, t->mut, b);
@@ -283,11 +287,12 @@ static void f6(struct tm *q) {
 }
 void scr_clock(void) {
 	struct tm q = now_tm(); hands_on = false;
-	switch (ST.face) { case 0: f0(&q); break; case 1: f1(&q); break; case 2: f2(&q); break; case 3: f3(&q); break; case 4: f4(&q); break; case 5: f5(&q); break; default: f6(&q); }
+	switch (ST.face) { case 0: f0(&q); break; case 1: f1(&q); break; case 2: f2(&q); break; case 3: f3(&q); break; case 4: f4(&q); break; case 5: f5(&q); break; case 6: f6(&q); break; case 7: face_nixie(&q); break; case 8: face_lcd(&q); break; case 9: face_words(&q); break; case 10: face_info(&q); break; default: face_world(&q); }
 	face_name();
 }
 void key_clock(Key k) {
     if(k==K_X){sheet_open(SH_AGENDA);return;}
+    if(ST.face==11&&(k==K_UP||k==K_DOWN||k==K_Y)){face_world_key(k);return;}
 	if (k == K_LEFT || k == K_RIGHT || k == K_A) {
 		ST.face = (ST.face + (k == K_LEFT ? FACE_N - 1 : 1)) % FACE_N; settings_save(); flip_last = -1;
 		bg_for_screen(); go(SEC_DESK, 0); toast("Đồng hồ: %s", FACES[ST.face]);
@@ -491,6 +496,7 @@ void scr_wall(void) {
 	/* row 3: blur, row 2: auto */
 	wrow(x, y4, w, rh, S.wall_r == 3, "Nền mờ phía sau"); chips_row(x + U(1.6f) + U(15) + U(1.4f), y4 + U(.9f), BLURS, 3, ST.blur, 1.8f);
 	wrow(x, y3, w, rh, S.wall_r == 2, "Tự đổi hình nền"); chips_row(x + U(1.6f) + U(15) + U(1.4f), y3 + U(.9f), AUTOW, 5, ST.auto_wall, 1.8f);
+	if (ST.auto_wall >= 3) { char ev[48]; snprintf(ev, sizeof ev, "A: %s", wall_every_name()); TStyle es = ui(1.85f, 400); es.flags = T_RIGHT; txt(es, x + w - U(1.6f), y3 + (rh - LBH()) / 2, 0, t->mut, ev); }
 	/* thumbnails */
 	wthumb_f = S.wall_r == 1 ? 1 : 0;
 	if (!n) text_wrap(S.cv, ui(1.85f, 400), x + U(1.6f), ty + U(1.6f), w - U(3.2f), 2, t->mut, ST.wsrc == 1 ? "Chưa có ảnh. Chép ảnh .jpg/.png vào thư mục Desk/Wallpapers trên thẻ nhớ rồi bấm Y để quét lại." : wallhaven_busy() ? "Đang tải danh sách ảnh từ Wallhaven…" : "Chưa có ảnh. Bấm X chọn chủ đề hoặc Y để tải ảnh từ Wallhaven (cần Wi-Fi).");
@@ -516,7 +522,7 @@ void scr_wall(void) {
 	float cy = y1 - U(1); Wall *pw = sel >= 0 ? &S.walls[idx[sel]] : NULL;
 	char l1[200]; if (pw) snprintf(l1, sizeof l1, "%s · %d/%d%s%s", pw->src, sel + 1, n, pw->kind == 2 && !pw->full ? " · đang tải ảnh gốc" : "", cur == pw && !ST.auto_wall ? " · đang dùng" : ""); else l1[0] = 0;
 	const char *nm = pw ? pw->name : "Ảnh của tôi";
-	char l3[200] = ""; if (ST.auto_wall) { const Wall *cw = wall_current(); snprintf(l3, sizeof l3, "Đang tự đổi: %s → %s", AUTOW[ST.auto_wall], cw ? cw->name : ""); }
+	char l3[240] = ""; if (ST.auto_wall >= 3) auto_photo_line(l3, sizeof l3); else if (ST.auto_wall) { const Wall *cw = wall_current(); snprintf(l3, sizeof l3, "Đang tự đổi: %s → %s", AUTOW[ST.auto_wall], cw ? cw->name : ""); }
 	TStyle ns = ui(2.9f, 700); float cwid = fmaxf(fmaxf(text_w(ui(1.85f, 400), l1), text_w(ns, nm)), l3[0] ? text_w(ui(1.85f, 400), l3) : 0) + U(4); if (cwid > w) cwid = w;
 	float chh = U(1.4f) * 2 + (l1[0] ? LBH() : 0) + U(2.9f) * 1.35f + (l3[0] ? LBH() : 0); cy -= chh;
 	card(x, cy, cwid, chh); float yy = cy + U(1.4f);
@@ -539,6 +545,7 @@ void key_wall(Key k) {
 	if (k == K_A) {
 		if (S.wall_r <= 1 && n && S.wall_i >= 0) { wallhaven_full(&S.walls[S.wall_i]); snprintf(ST.wall_id, sizeof ST.wall_id, "%s", S.walls[S.wall_i].id); if (ST.auto_wall) { ST.auto_wall = 0; toast("Đã đặt làm hình nền · đã tắt tự đổi"); } else toast("Đã đặt làm hình nền"); settings_save(); S.bg_key[0] = 0; bg_for_screen(); }
 		else if (S.wall_r <= 1) toast("Chưa có ảnh để đặt");
+		else if (S.wall_r == 2 && ST.auto_wall >= 3) { ST.wall_every = (ST.wall_every + 1) % 4; settings_save(); S.bg_key[0] = 0; bg_for_screen(); toast(ST.wall_every == 3 ? (ST.auto_wall == 3 ? "Đổi ảnh khi thời tiết đổi" : "Đổi ảnh khi sang buổi mới") : "Đổi ảnh mỗi %s", wall_every_name()); }
 	}
 	if (k == K_Y) { if (ST.wsrc == 1) { walls_scan(); n = wlist(1, idx); toast(n ? "Đã tìm thấy %d ảnh trong Desk/Wallpapers" : "Chưa có ảnh trong Desk/Wallpapers trên thẻ nhớ", n); } else if (ST.wsrc == 2) wallhaven_more(); else toast("Bộ có sẵn không cần tải · chọn Wallhaven để tải thêm"); }
 	if (k == K_X) { if (ST.wsrc == 2) sheet_open(SH_TOPICS); else { ST.auto_wall=ST.auto_wall==3?0:3;settings_save();bg_for_screen();toast(ST.auto_wall==3?"Nền tự lấy ảnh theo thời tiết":"Đã dùng hình nền đã chọn"); } }

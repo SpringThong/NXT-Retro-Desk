@@ -25,6 +25,7 @@ static uint32_t retry_at, retry_delay = 2000;
 static bool supported[16], supported_known;
 
 static char pending_ring[384], music_session[24], code[16];
+static unsigned pending_flags; static int ios_battery = -1;
 static uint32_t ring_since;
 static char state[384] = "Chưa ghép iPhone", question[160];
 static char stream[16384];
@@ -50,15 +51,33 @@ bool bt_ancs_connected(void) { return online; }
 void bt_ancs_counts(char *out, size_t cap) { snprintf(out, cap, "Sự kiện: %d   ·   Đã đọc nội dung: %d", events, details); }
 void iphone_state_refresh(void) {
 	Phone *p = &S.ph[SRC_IOS];
-	p->on = online && link_kind != 2; p->bat = -1;
+	p->on = online && link_kind != 2; p->bat = p->on ? ios_battery : -1; p->chg = -1;
 	snprintf(p->name, sizeof p->name, "iPhone");
 }
 void iphone_relay_update(bool on, const char *name, int bat) { (void)on; (void)name; (void)bat; }
-bool bt_ancs_command(const char *json) { (void)json; return false; }
+static const char *str(cJSON *j, const char *k);
+static int number(cJSON *j, const char *k);
+/* 2.1: overlay call actions -> ANCS Perform Notification Action (1 = negative/decline). */
+bool bt_ancs_command(const char *json) {
+	cJSON *j = cJSON_Parse(json); bool ok = false;
+#ifdef HOST
+	if (j && channel < 0) { fprintf(stderr, "host ANCS> %s\n", json); cJSON_Delete(j); return true; }
+#endif
+	if (j && channel >= 0 && online) {
+		const char *t = str(j, "t"), *op = str(j, "op"), *id = str(j, "id");
+		int action = !strcmp(op, "reject") ? 1 : !strcmp(op, "accept") ? 0 : -1;
+		if (!strcmp(t, "call") && action >= 0 && *id && !strchr(id, ' ') && !strchr(id, '\n')) {
+			char line[440]; int len = snprintf(line, sizeof line, "action %s %d\n", id, action);
+			ok = len > 0 && len < (int)sizeof line && send(channel, line, len, MSG_NOSIGNAL) == len;
+		}
+	}
+	cJSON_Delete(j); return ok;
+}
 static void end_ring(void) {
 	if (S.call.active && S.call.via == VIA_ANCS) { S.call.active = false; ov_kick(); dirty(); }
 }
 static void disconnected(void) {
+	ios_battery = -1;
 	pending_ring[0] = 0; media_ready = false; supported_known = false; music_offline(SRC_IOS); online = false; link_kind = 0; prompt = 0;
 	iphone_state_refresh(); end_ring();
 }
@@ -153,17 +172,20 @@ bool bt_ancs_answer(bool yes) {
 }
 static const char *str(cJSON *j, const char *k) { cJSON *v = cJSON_GetObjectItem(j, k); return cJSON_IsString(v) ? v->valuestring : ""; }
 static int number(cJSON *j, const char *k) { cJSON *v = cJSON_GetObjectItem(j, k); return cJSON_IsNumber(v) ? v->valueint : 0; }
-static void ring(const char *id, const char *app, const char *from) {
+static void ring(const char *id, const char *app, const char *from, unsigned flags) {
 	if (S.call.active && S.call.via == VIA_ANCS && strcmp(id, S.call.id)) end_ring();
 	if (S.call.active && S.call.via != VIA_ANCS) return;
+	/* flags first: the in-game banner reads them to offer "hold SELECT: decline" */
+	extern void call_preset(const char *id, unsigned flags);
+	if (S.call.active) S.call.flags = flags; else call_preset(id, flags);
 	call_incoming_via(SRC_IOS, app, from, "", VIA_ANCS);
-	snprintf(S.call.id, sizeof S.call.id, "%s", id);
+	snprintf(S.call.id, sizeof S.call.id, "%s", id); S.call.flags = flags;
 }
 static void item(cJSON *j) {
 	const char *id = str(j, "id"), *app = str(j, "app"), *from = str(j, "from"), *body = str(j, "body");
 	int cat = number(j, "category");
 	if (!*from || !strcmp(from, app)) from = cat == 1 ? "Chưa xác định người gọi" : "Thông báo mới";
-	if (cat == 1) { if (!strcmp(id, pending_ring)) pending_ring[0] = 0; ring(id, app, from); return; }
+	if (cat == 1) { if (!strcmp(id, pending_ring)) pending_ring[0] = 0; ring(id, app, from, (unsigned)number(j, "flags")); return; }
 	for (int i = 0; i < S.nN; i++) {
 		Notif *n = &S.notifs[i]; if (n->via != VIA_ANCS || strcmp(n->id, id)) continue;
 		snprintf(n->app, sizeof n->app, "%s", app); snprintf(n->icon_key, sizeof n->icon_key, "%s", asset_app_icon(SRC_IOS, app));
@@ -199,7 +221,9 @@ static void receive(cJSON *j) {
 		char p[640]; bond_path(p, sizeof p); unlink(p); forget_after_stop = false; ST.bt_ancs = 0; settings_save();
 		toast("Đã xóa iPhone trên Brick");
 	}
-	else if (!strcmp(t, "ring")) { snprintf(pending_ring, sizeof pending_ring, "%s", id); ring_since = now_ms(); }
+	else if (!strcmp(t, "ring")) { snprintf(pending_ring, sizeof pending_ring, "%s", id); pending_flags = (unsigned)number(j, "flags"); ring_since = now_ms(); }
+	else if (!strcmp(t, "battery")) { int v = number(j, "v"); if (v >= 0 && v <= 100) { ios_battery = v; iphone_state_refresh(); dirty(); } }
+	else if (!strcmp(t, "action_result")) { if (!cJSON_IsTrue(cJSON_GetObjectItem(j, "ok"))) toast("iPhone chưa nhận lệnh từ chối"); }
 	else if (!strcmp(t, "app_icon")) {
 		const char *name = str(j, "app"); asset_map_app(SRC_IOS, SRC_IOS, name, str(j, "hash"));
 		const char *key = asset_app_icon(SRC_IOS, name); bool changed = false;
@@ -240,7 +264,7 @@ void bt_ancs_poll(void) {
 	}
 	if (restorer > 0 && waitpid(restorer, NULL, WNOHANG) == restorer) restorer = 0;
 	if (*pending_ring && (uint32_t)(now_ms() - ring_since) >= 900) {
-		ring(pending_ring, "Cuộc gọi", "Chưa xác định người gọi"); pending_ring[0] = 0;
+		ring(pending_ring, "Cuộc gọi", "Chưa xác định người gọi", pending_flags); pending_ring[0] = 0;
 	}
 	if (worker > 0 && channel < 0) {
 		int st = 0;

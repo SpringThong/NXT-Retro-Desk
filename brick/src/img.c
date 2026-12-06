@@ -73,6 +73,28 @@ Canvas *img_load(const char *path, int maxw) {
 	return c;
 }
 
+/* 2.1: JPEG for downloaded wallpapers (a tenth of the PNG size); PNG where libjpeg is missing */
+int img_save_jpg(const Canvas *c, const char *path, int quality) {
+#ifdef HAVE_JPEG
+	FILE *f = fopen(path, "wb"); if (!f) return -1;
+	struct jpeg_compress_struct ci; struct jerr je; unsigned char *row = malloc((size_t)c->w * 3);
+	if (!row) { fclose(f); return -1; }
+	ci.err = jpeg_std_error(&je.pub); je.pub.error_exit = jexit;
+	if (setjmp(je.jb)) { jpeg_destroy_compress(&ci); free(row); fclose(f); return -1; }
+	jpeg_create_compress(&ci); jpeg_stdio_dest(&ci, f);
+	ci.image_width = c->w; ci.image_height = c->h; ci.input_components = 3; ci.in_color_space = JCS_RGB;
+	jpeg_set_defaults(&ci); jpeg_set_quality(&ci, quality, TRUE); jpeg_start_compress(&ci, TRUE);
+	while (ci.next_scanline < ci.image_height) {
+		const uint32_t *px = &c->p[ci.next_scanline * c->w];
+		for (int x = 0; x < c->w; x++) { row[x * 3] = (px[x] >> 16) & 255; row[x * 3 + 1] = (px[x] >> 8) & 255; row[x * 3 + 2] = px[x] & 255; }
+		JSAMPROW r = row; jpeg_write_scanlines(&ci, &r, 1);
+	}
+	jpeg_finish_compress(&ci); jpeg_destroy_compress(&ci); free(row);
+	return fclose(f) == 0 ? 0 : -1;
+#else
+	(void)quality; return img_save_png(c, path);
+#endif
+}
 int img_save_png(const Canvas *c, const char *path) {
 	FILE *f = fopen(path, "wb"); if (!f) return -1;
 	png_structp p = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);

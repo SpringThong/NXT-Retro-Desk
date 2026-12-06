@@ -23,6 +23,7 @@ import android.media.session.PlaybackState
 import android.net.wifi.WifiManager
 import android.os.*
 import android.provider.CalendarContract
+import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telecom.TelecomManager
 import android.telephony.PhoneStateListener
@@ -124,6 +125,8 @@ class LinkService : Service() {
         io.execute { beacons() }
         io.execute { connectLoop() }
         registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(alarmChanged, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED), Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(alarmChanged, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
         watchCalls()
         watchCalendar()
         main.postDelayed(periodic, 3000)
@@ -145,6 +148,7 @@ class LinkService : Service() {
         running = false; instance = null
         try { sock?.close() } catch (_: Exception) {}
         try { unregisterReceiver(battery) } catch (_: Exception) {}
+        try { unregisterReceiver(alarmChanged) } catch (_: Exception) {}
         try {(getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(locationListener)}catch(_:Exception){}
         locationCancel?.cancel()
         try {phoneListener?.let{(getSystemService(TELEPHONY_SERVICE) as TelephonyManager).listen(it,PhoneStateListener.LISTEN_NONE)}}catch(_:Exception){}
@@ -175,7 +179,7 @@ class LinkService : Service() {
         } catch (_: Exception) {}
     }
 
-    private fun hello(): JSONObject = JSONObject().put("t", "hello").put("role", "android").put("name", Build.MODEL).put("ver", "2.0")
+    private fun hello(): JSONObject = JSONObject().put("t", "hello").put("role", "android").put("name", Build.MODEL).put("ver", "2.1")
 
     /** Pair with a code from the Brick. Runs on a worker thread. */
     fun pair(ip: String, code: String, done: (Boolean) -> Unit) {
@@ -208,7 +212,7 @@ class LinkService : Service() {
                 if (first.optString("t") != "welcome") { status = "Brick từ chối · cần ghép đôi lại"; pr.edit().remove("token").apply(); s.close(); continue }
                 sentAssets.clear(); sock = s; out = w
                 status = "Đã kết nối ${first.optString("name", "Brick")} ($ip)"
-                main.post { sendBattery(); sendMedia(); sendAgendaCache();refreshAgenda(true); locationLast?.let{publishLocation(it)} ?: sendLocation() }
+                main.post { sendTime(); sendBattery(); sendAlarm(); sendMissed(); sendMedia(); sendAgendaCache();refreshAgenda(true); locationLast?.let{publishLocation(it)} ?: sendLocation() }
                 while (running) {
                     val line = r.readLine() ?: break
                     try { handle(JSONObject(line)) } catch (_: Exception) {}
@@ -290,7 +294,7 @@ class LinkService : Service() {
                             send(JSONObject().put("t", "call").put("op", "ring").put("app", "Điện thoại").put("from", contact(lastCallNumber)).put("num", lastCallNumber))
                         }
                         TelephonyManager.CALL_STATE_OFFHOOK -> if (ringing) { ringing = false; silence(false); send(JSONObject().put("t", "call").put("op", "end").put("app","Điện thoại").put("how", 0)) }
-                        TelephonyManager.CALL_STATE_IDLE -> if (ringing) { ringing = false; silence(false); send(JSONObject().put("t", "call").put("op", "end").put("app","Điện thoại").put("how", 2)) }
+                        TelephonyManager.CALL_STATE_IDLE -> { if (ringing) { ringing = false; silence(false); send(JSONObject().put("t", "call").put("op", "end").put("app","Điện thoại").put("how", 2)) }; main.postDelayed({ sendMissed() }, 2500) }
                     }
                 }
             }
@@ -308,10 +312,40 @@ class LinkService : Service() {
 
     /* ---------- battery, media, calendar ---------- */
     private var lastBat = -1
+    private var lastChg = -1
     private val battery = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { val l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val s = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); val v = if (l >= 0) l * 100 / s else -1; if (v != lastBat) { lastBat = v; sendBattery() } }
+        override fun onReceive(c: Context, i: Intent) {
+            val l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val s = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100); val v = if (l >= 0) l * 100 / s else -1
+            val st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val chg = if (st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL || i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) 1 else 0
+            if (v != lastBat || chg != lastChg) { lastBat = v; lastChg = chg; sendBattery() }
+        }
     }
-    private fun sendBattery() { if (lastBat >= 0) send(JSONObject().put("t", "bat").put("v", lastBat)) }
+    private fun sendBattery() { if (lastBat >= 0) send(JSONObject().put("t", "bat").put("v", lastBat).put("chg", lastChg)) }
+
+    /* 2.1: next alarm, unseen missed calls and the phone clock for the Brick */
+    private val alarmChanged = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { sendAlarm() } }
+    private fun sendAlarm() {
+        val at = try { (getSystemService(ALARM_SERVICE) as AlarmManager).nextAlarmClock?.triggerTime ?: 0L } catch (_: Exception) { 0L }
+        send(JSONObject().put("t", "alarm").put("at", at))
+    }
+    private var lastMissed = ""
+    private fun sendMissed(force: Boolean = true) {
+        if (!permission(Manifest.permission.READ_CALL_LOG)) return
+        io.execute {
+            var n = 0; var from = ""; var at = 0L
+            try {
+                contentResolver.query(CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE),
+                    "${CallLog.Calls.TYPE}=? AND ${CallLog.Calls.NEW}=1", arrayOf(CallLog.Calls.MISSED_TYPE.toString()), "${CallLog.Calls.DATE} DESC")?.use { c ->
+                    n = c.count
+                    if (c.moveToFirst()) { val num = c.getString(0) ?: ""; from = c.getString(1)?.takeIf { it.isNotBlank() } ?: contact(num); at = c.getLong(2) }
+                }
+            } catch (_: Exception) { return@execute }
+            val key = "$n|$from|$at"
+            if (force || key != lastMissed) { lastMissed = key; send(JSONObject().put("t", "missed").put("n", n).put("from", from).put("at", at)) }
+        }
+    }
+    private fun sendTime() { send(JSONObject().put("t", "time").put("now", System.currentTimeMillis())) }
 
     private fun controller():MediaController? {
         val all=ArrayList<MediaController>()
@@ -540,6 +574,8 @@ class LinkService : Service() {
             send(JSONObject().put("t", "ping"))
             sendMedia()
             if (tick % 60 == 0 && out!=null) refreshAgenda(true)   // every 5 minutes while connected
+            if (tick % 12 == 0 && out!=null) sendMissed(false)     // a minute: seen on the phone → count drops
+            if (tick % 720 == 0 && out!=null) sendTime()           // hourly clock hint for the Brick
             if (tick % 120 == 0) sendLocation()   // every ~30 minutes
             main.postDelayed(this, 5000)
         }

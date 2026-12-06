@@ -53,6 +53,24 @@ static void rumble(int ms_on, int times) {
 	wr("/sys/class/motor/voltage", "3000000");
 	for (int i = 0; i < times; i++) { wr("/sys/class/gpio/gpio227/value", "1"); usleep(ms_on * 1000); wr("/sys/class/gpio/gpio227/value", "0"); usleep(160000); }
 }
+/* 2.1 reminders: amber blink for 20 s and three long buzzes */
+static void *remind_rumble(void *a) { (void)a; rumble(320, 3); return NULL; }
+void hw_remind(void) {
+	if (access(LED "effect_lr", W_OK) == 0) {
+		pthread_mutex_lock(&led_lock); led_save();
+		for (int z = 0; z < 4; z++) {
+			char p[96];
+			snprintf(p, sizeof p, LED "effect_rgb_hex_%s", ZONES[z]); wr(p, "FF9F0A");
+			snprintf(p, sizeof p, LED "effect_cycles_%s", ZONES[z]); wr(p, "-1");
+			snprintf(p, sizeof p, LED "effect_duration_%s", ZONES[z]); wr(p, "700");
+			snprintf(p, sizeof p, LED "effect_%s", ZONES[z]); wr(p, "5");
+		}
+		led_until = now_ms() + 20000;
+		if (!led_thread_on) { pthread_t th; led_thread_on = !pthread_create(&th, NULL, led_watch, NULL); if (led_thread_on) pthread_detach(th); }
+		pthread_mutex_unlock(&led_lock);
+	}
+	pthread_t th; if (!pthread_create(&th, NULL, remind_rumble, NULL)) pthread_detach(th);
+}
 typedef struct { int call; } RArg;
 static void *rumble_thread(void *a) { int call = (int)(intptr_t)a; rumble(call ? 260 : 120, call ? 3 : 2); return NULL; }
 void hw_notify(Src src, int call) {
