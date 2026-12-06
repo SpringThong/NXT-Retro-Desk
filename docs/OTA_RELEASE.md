@@ -4,7 +4,7 @@ Nơi phát hành: `SpringThong/NXT-Retro-Desk`. App Brick chỉ kiểm tra khi n
 
 1. Tăng `DESK_VERSION`, `DESK_BUILD`, version/build trong công cụ đóng gói (`tools/package-public.py`, `tools/make-full.py`, `tools/make-manifest.py`), Android versionCode/versionName, Windows assembly version và `helperBuild` của bộ iPhone (`brick/ancs/main.go`). `build` phải là số nguyên tăng dần; 1.6 dùng 16001, 1.9 dùng 19000, 2.0 dùng 20000.
 2. Build và thử ba gói `Tools/NXT Retro Desk.pak/` (NX Redux), `Tools/tg5040/NXT Retro Desk.pak/` (NextUI), `Apps/Nxt_Retro_Desk/` (Stock). Không đóng userdata/cache/khóa ký riêng vào ZIP.
-3. Giữ cùng khóa ký APK để cài đè. Cấu hình khóa ký riêng qua biến môi trường, không commit khóa/mật khẩu. Người giữ dự án cần lưu khóa ký an toàn trước khi tự build các APK sau.
+3. Giữ cùng khóa ký APK để cài đè (từ 2.0 là khóa mới, xem `APK_CERTIFICATE.txt`). Cấu hình khóa ký riêng qua biến môi trường, không commit khóa/mật khẩu. Người giữ dự án cần lưu khóa ký an toàn trước khi tự build các APK sau.
 4. Cách nhanh: chạy workflow **release** trên GitHub Actions (xem mục dưới). Làm tay: tạo GitHub Release tag `v2.0`, tải các gói lên trước, xác minh SHA-256 và dung lượng. Sau khi assets hoàn chỉnh mới chạy `python3 tools/make-manifest.py dist` với **đúng các ZIP đã tải lên** và commit `ota/manifest.json` vào nhánh main. Build lại ZIP sẽ đổi SHA-256: luôn tạo manifest từ file đã đăng.
 5. Mẫu manifest:
 

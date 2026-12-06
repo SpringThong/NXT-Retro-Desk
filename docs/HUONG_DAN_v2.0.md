@@ -22,7 +22,7 @@ Tải chính thức: https://github.com/SpringThong/NXT-Retro-Desk/releases/late
 
 ## 2. Ghép đôi Android
 
-1. Cài `NXT_Desk_Android_v2.0.apk`. Nếu được hỏi, cho phép trình duyệt hoặc trình quản lý file cài APK. APK giữ cùng chứng chỉ với các bản trước nên cài đè được.
+1. Cài `NXT_Desk_Android_v2.0.apk`. Nếu được hỏi, cho phép trình duyệt hoặc trình quản lý file cài APK. **APK 2.0 dùng khóa ký mới**: nếu điện thoại đang có NXT Desk 1.6 hoặc cũ hơn, gỡ app đó trước rồi mới cài 2.0, sau đó ghép đôi lại. Từ 2.0 trở đi các bản mới cài đè được.
 2. Cho Brick và Android dùng **cùng một mạng Wi-Fi**. Tránh Wi-Fi khách có chặn các máy nhìn thấy nhau.
 3. Trên Brick nhấn **MENU → Kết nối thiết bị → Android**, ghi lại IP và mã 6 số.
 4. Trên Android mở **NXT Desk**, chọn tên Brick tìm thấy hoặc nhập IP, nhập mã 6 số → **Ghép đôi**.

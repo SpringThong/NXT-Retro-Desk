@@ -19,7 +19,7 @@ permissions: { contents: write }
 env:
   VERSION: '2.0'
   TAG: v2.0
-  APK_SHA1: '1A:C3:06:AA:6B:09:73:86:37:29:62:3B:04:8B:24:C6:AA:18:6C:99'
+  APK_SHA1: '3D:6B:83:B5:9F:53:8D:CD:81:ED:A4:93:49:49:8E:CA:58:65:9D:33'
 jobs:
   brick:
     if: github.event_name == 'push' || inputs.mode == 'draft'
@@ -112,10 +112,9 @@ jobs:
           set -eu
           if gh release view "$TAG" >/dev/null 2>&1; then
             [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "::error::$TAG đã công khai, không ghi đè"; exit 1; }
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --draft --title "NXT Retro Desk $VERSION" --notes-file docs/RELEASE_NOTES_v$VERSION.md --target "$GITHUB_SHA"
+            gh release delete "$TAG" -y   # rebuild the draft from scratch so no stale file stays
           fi
+          gh release create "$TAG" dist/* --draft --title "NXT Retro Desk $VERSION" --notes-file docs/RELEASE_NOTES_v$VERSION.md --target "$GITHUB_SHA"
   publish:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'
     runs-on: ubuntu-22.04

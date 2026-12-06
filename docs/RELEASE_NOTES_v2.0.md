@@ -21,6 +21,10 @@ Thoát hẳn Desk cũ, giải nén vào gốc thẻ, chép đè. NX Redux/Stock 
 - **Tua nhạc** cho mọi nguồn: giữ ←/→. PC/Android cần EXE/APK 2.0.
 - **Nhạc Brick trên Stock/NextUI**: hiện bài NXT Retro Music đang phát và chỉnh âm lượng máy; điều khiển đầy đủ khi bản Music có cổng điều khiển như trên NX Redux.
 
+### Lưu ý Android
+
+APK 2.0 dùng **khóa ký mới**. Điện thoại đang có NXT Desk 1.6 hoặc cũ hơn: gỡ app cũ trước, cài 2.0 rồi ghép đôi lại với Brick. Các bản sau cài đè được. Chứng chỉ ghi trong `APK_CERTIFICATE.txt`.
+
 ### Lưu ý iPhone
 
 iPhone chỉ giữ một ghép đôi cho mỗi Brick. Khi chuyển từ Desk sang app khác dùng Bluetooth của Brick với iPhone (ví dụ NXT Retro GamePad), hãy **Quên thiết bị** Brick trong Cài đặt › Bluetooth của iPhone rồi mới kết nối lại; quay về Desk thì quên lần nữa và ghép lại qua nRF Connect.

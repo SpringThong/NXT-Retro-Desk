@@ -1,5 +1,7 @@
-NXT Desk Android 1.6 Public
+NXT Desk Android 2.0
 Package: vn.nguyenxuanthong.nxtdesk
-Version code: 16000
-SHA-1: 1A:C3:06:AA:6B:09:73:86:37:29:62:3B:04:8B:24:C6:AA:18:6C:99
-Khóa ký trùng bộ 1.5 Test đã phát hành. Không có khóa riêng trong Source ZIP.
+Version code: 20000
+SHA-1: 3D:6B:83:B5:9F:53:8D:CD:81:ED:A4:93:49:49:8E:CA:58:65:9D:33
+SHA-256: 83:F5:1D:0A:85:30:05:51:7C:CA:F0:C9:C0:F3:1A:3D:E5:7E:3D:12:92:BD:52:10:E8:07:67:9C:D6:27:D6:FF
+Khóa ký mới từ bản 2.0, khác khóa của 1.5/1.6: trên Android gỡ NXT Desk 1.6 trước rồi mới cài 2.0, sau đó ghép đôi lại. Các bản sau dùng cùng khóa này nên cài đè được.
+Không có khóa riêng trong Source ZIP.
