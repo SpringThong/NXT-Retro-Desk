@@ -21,7 +21,7 @@ Nếu thêm giao thức/tính năng, giữ tương thích các bộ nhận cũ h
 Actions → **release** → Run workflow:
 
 - `mode = draft` (hoặc đẩy commit lên nhánh `release-v2.0`): build 3 gói Brick, EXE, APK, Source, 3 gói Full, `SHA256SUMS.txt`, đưa vào **bản nháp** release `v2.0`. Máy chưa thấy bản mới. Tải các file trong bản nháp để thử.
-- `mode = publish`: không build lại. Lấy đúng các file trong bản nháp, kiểm tra SHA-256, công khai release rồi ghi `ota/manifest.json` lên main từ đúng các ZIP đó. Lúc này máy mới thấy OTA.
+- `mode = publish` (hoặc đẩy commit lên nhánh `publish-v2.0`): không build lại. Lấy đúng các file trong bản nháp, kiểm tra SHA-256, công khai release rồi ghi `ota/manifest.json` lên main từ đúng các ZIP đó. Lúc này máy mới thấy OTA.
 
 APK chỉ được đưa vào release khi ký đúng khóa trong `APK_CERTIFICATE.txt`. Thêm 4 secret của repo: `NXT_DESK_KEYSTORE_B64` (file .jks mã hóa base64), `NXT_DESK_KEYSTORE_PASSWORD`, `NXT_DESK_KEY_ALIAS`, `NXT_DESK_KEY_PASSWORD`. Thiếu secret thì release không có APK và gói Full; ký tay rồi tải APK lên sau.
 

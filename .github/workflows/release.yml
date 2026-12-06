@@ -2,7 +2,8 @@
 # Two steps so the files people test are the files that ship:
 #   mode=draft    build everything and put it in a draft release (devices see nothing yet);
 #                 a push to the release-v2.0 branch does the same
-#   mode=publish  publish that draft unchanged and point ota/manifest.json at its ZIPs
+#   mode=publish  publish that draft unchanged and point ota/manifest.json at its ZIPs;
+#                 a push to the publish-v2.0 branch does the same
 name: release
 on:
   workflow_dispatch:
@@ -13,7 +14,7 @@ on:
         options: [draft, publish]
         default: draft
   push:
-    branches: [release-v2.0]
+    branches: [release-v2.0, publish-v2.0]
 concurrency: { group: release-v2.0, cancel-in-progress: false }
 permissions: { contents: write }
 env:
@@ -22,7 +23,7 @@ env:
   APK_SHA1: '3D:6B:83:B5:9F:53:8D:CD:81:ED:A4:93:49:49:8E:CA:58:65:9D:33'
 jobs:
   brick:
-    if: github.event_name == 'push' || inputs.mode == 'draft'
+    if: github.ref_name == 'release-v2.0' || inputs.mode == 'draft'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +42,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: brick, path: dist/* }
   pc:
-    if: github.event_name == 'push' || inputs.mode == 'draft'
+    if: github.ref_name == 'release-v2.0' || inputs.mode == 'draft'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,7 +52,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: pc, path: out/*.exe }
   android:
-    if: github.event_name == 'push' || inputs.mode == 'draft'
+    if: github.ref_name == 'release-v2.0' || inputs.mode == 'draft'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -83,7 +84,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: android, path: "NXT_Desk_Android_v*.apk\nandroid-signed.txt" }
   draft:
-    if: github.event_name == 'push' || inputs.mode == 'draft'
+    if: github.ref_name == 'release-v2.0' || inputs.mode == 'draft'
     needs: [brick, pc, android]
     runs-on: ubuntu-22.04
     steps:
@@ -116,7 +117,7 @@ jobs:
           fi
           gh release create "$TAG" dist/* --draft --title "NXT Retro Desk $VERSION" --notes-file docs/RELEASE_NOTES_v$VERSION.md --target "$GITHUB_SHA"
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'
+    if: github.ref_name == 'publish-v2.0' || inputs.mode == 'publish'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
