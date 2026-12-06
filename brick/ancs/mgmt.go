@@ -12,12 +12,11 @@ import (
 )
 
 // Pairing over LE. When the Brick is also visible over Classic, the iPhone
-// pairs with "Brick Pro NX-Redux" over BR/EDR, and that bond never receives
-// iOS notification-sharing authorization (field logs since 05/12: only the
-// pre-existing ANCS list, Control Point and AMS writes left unanswered). During
-// the X pairing window only, BR/EDR is turned off so the iPhone can only see and
-// pair with the LE "NXT Desk Test". BR/EDR is restored after ANCS subscribes,
-// when the window ends, or when the helper stops.
+// pairs with the Brick's Classic name, and over BR/EDR iOS only sends the old
+// notification list: no new notifications, no content, no AMS. During the
+// pairing window only, BR/EDR is turned off so the iPhone (connecting from a
+// scanner app such as nRF Connect) can only pair over LE. BR/EDR is restored
+// after ANCS subscribes, when the window ends, or when the helper stops.
 const (
 	mgmtChannelControl = 3
 	mgmtIndexNone      = 0xffff

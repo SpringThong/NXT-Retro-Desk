@@ -647,7 +647,7 @@ func (r *reader) run(ctx context.Context, pair bool) error {
 				}
 				emit(msg{"t": "pair_window", "on": false})
 				if r.saved == "" {
-					return fmt.Errorf("Hết thời gian ghép đôi · bấm X để thử lại")
+					return fmt.Errorf("Hết 3 phút chưa ghép được · bấm A để thử lại")
 				}
 			}
 			if r.current != nil && now.After(r.deadline) {
