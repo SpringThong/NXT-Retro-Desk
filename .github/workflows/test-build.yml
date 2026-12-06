@@ -60,7 +60,7 @@ jobs:
       - name: Check APK certificate
         run: |
           set -eu
-          V=$(grep -o 'DESK_VERSION "[^"]*"' brick/src/app.h | cut -d'"' -f2)
+          V=$(sed -n 's/^#define DESK_VERSION "\(.*\)"$/\1/p' brick/src/app.h)
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n1)
           SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner
           "$SIGNER" verify --print-certs "$APK" | tee cert.txt
@@ -79,7 +79,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           set -eu
-          V=$(grep -o 'DESK_VERSION "[^"]*"' brick/src/app.h | cut -d'"' -f2); TAG="v$V"
+          V=$(sed -n 's/^#define DESK_VERSION "\(.*\)"$/\1/p' brick/src/app.h); TAG="v$V"
           mkdir -p dist && cp dl/brick/* dl/android/* dist/ && cp "docs/TEST_v$V.md" dist/
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           if gh release view "$TAG" >/dev/null 2>&1; then
