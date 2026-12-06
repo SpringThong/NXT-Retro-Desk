@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Two steps so the files people test are the files that ship:
-#   mode=draft    build everything and put it in a draft release (devices see nothing yet)
+#   mode=draft    build everything and put it in a draft release (devices see nothing yet);
+#                 a push to the release-v2.0 branch does the same
 #   mode=publish  publish that draft unchanged and point ota/manifest.json at its ZIPs
 name: release
 on:
@@ -11,6 +12,9 @@ on:
         type: choice
         options: [draft, publish]
         default: draft
+  push:
+    branches: [release-v2.0]
+concurrency: { group: release-v2.0, cancel-in-progress: false }
 permissions: { contents: write }
 env:
   VERSION: '2.0'
@@ -18,7 +22,7 @@ env:
   APK_SHA1: '1A:C3:06:AA:6B:09:73:86:37:29:62:3B:04:8B:24:C6:AA:18:6C:99'
 jobs:
   brick:
-    if: inputs.mode == 'draft'
+    if: github.event_name == 'push' || inputs.mode == 'draft'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: brick, path: dist/* }
   pc:
-    if: inputs.mode == 'draft'
+    if: github.event_name == 'push' || inputs.mode == 'draft'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +51,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: pc, path: out/*.exe }
   android:
-    if: inputs.mode == 'draft'
+    if: github.event_name == 'push' || inputs.mode == 'draft'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +66,7 @@ jobs:
             printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/nxt-desk.jks"
             echo "NXT_DESK_KEYSTORE_FILE=$RUNNER_TEMP/nxt-desk.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::Chưa có secret NXT_DESK_KEYSTORE_B64 · APK ký bằng khóa debug, sẽ không được đưa vào release"
+            echo "::warning::Chưa có secret NXT_DESK_KEYSTORE_B64 · APK ký bằng khóa debug, chỉ để thử"
           fi
       - run: gradle -p android assembleRelease testReleaseUnitTest lintRelease
         env:
@@ -79,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: android, path: "NXT_Desk_Android_v*.apk\nandroid-signed.txt" }
   draft:
-    if: inputs.mode == 'draft'
+    if: github.event_name == 'push' || inputs.mode == 'draft'
     needs: [brick, pc, android]
     runs-on: ubuntu-22.04
     steps:
@@ -97,7 +101,9 @@ jobs:
             cp dl/android/NXT_Desk_Android_v$VERSION.apk dist/
             python3 tools/make-full.py dist
           else
-            echo "::warning::APK chưa ký đúng khóa trong APK_CERTIFICATE.txt · bỏ APK và gói Full"
+            # Debug-signed: only for testing (uninstall the old app first). Removed when publishing.
+            cp dl/android/NXT_Desk_Android_v$VERSION.apk "dist/NXT_Desk_Android_v${VERSION}_debug.apk"
+            echo "::warning::APK chưa ký đúng khóa trong APK_CERTIFICATE.txt · chỉ có bản debug để thử, không có gói Full"
           fi
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
       - name: Draft release
@@ -111,7 +117,7 @@ jobs:
             gh release create "$TAG" dist/* --draft --title "NXT Retro Desk $VERSION" --notes-file docs/RELEASE_NOTES_v$VERSION.md --target "$GITHUB_SHA"
           fi
   publish:
-    if: inputs.mode == 'publish'
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -124,6 +130,12 @@ jobs:
           mkdir -p dist && gh release download "$TAG" -D dist
           (cd dist && sha256sum -c SHA256SUMS.txt)
           for rom in NXRedux NextUI Stock; do test -s "dist/NXT_Retro_Desk_v${VERSION}_${rom}.zip"; done
+          for f in dist/*_debug.apk; do
+            [ -e "$f" ] || continue
+            gh release delete-asset "$TAG" "$(basename "$f")" -y
+            grep -v " $(basename "$f")\$" dist/SHA256SUMS.txt > dist/sums && mv dist/sums dist/SHA256SUMS.txt && rm "$f"
+            gh release upload "$TAG" dist/SHA256SUMS.txt --clobber
+          done
           gh release edit "$TAG" --draft=false --latest
           python3 tools/make-manifest.py dist
       - name: Check the public download URLs match
