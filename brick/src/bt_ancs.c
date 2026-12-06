@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * NXT Retro Desk 1.9 — iPhone over Bluetooth LE (ANCS notifications, AMS music).
+ * NXT Retro Desk 2.0 — iPhone over Bluetooth LE (ANCS notifications, AMS music).
  * The Bluetooth work runs in the helper bin/tg5040/nxt-desk-ancs; this file
  * starts it, reads its JSON lines and turns them into Desk notifications, calls
  * and music. The iPhone stays on LE: pairing happens in a short window where the

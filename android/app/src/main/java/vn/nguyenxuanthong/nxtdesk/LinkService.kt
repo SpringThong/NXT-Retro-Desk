@@ -175,7 +175,7 @@ class LinkService : Service() {
         } catch (_: Exception) {}
     }
 
-    private fun hello(): JSONObject = JSONObject().put("t", "hello").put("role", "android").put("name", Build.MODEL).put("ver", "1.9")
+    private fun hello(): JSONObject = JSONObject().put("t", "hello").put("role", "android").put("name", Build.MODEL).put("ver", "2.0")
 
     /** Pair with a code from the Brick. Runs on a worker thread. */
     fun pair(ip: String, code: String, done: (Boolean) -> Unit) {

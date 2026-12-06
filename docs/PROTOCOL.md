@@ -1,4 +1,4 @@
-# NXT Desk protocol (1.9)
+# NXT Desk protocol (2.0)
 
 JSON objects delimited by newline over TCP 47800. Maximum line buffer 256 KiB.
 UDP 47801 announces discovery. Pair with the current six-digit code, store the returned token, then reconnect using that token.
@@ -34,3 +34,14 @@ Clients that can seek add `"seek":true` to each `t:media` snapshot (Android: the
 ```
 
 `v` is the target position in milliseconds (the Brick's estimate from the last snapshot), `step` the signed delta in milliseconds for players that only fast-forward/rewind. The client replies with the usual `media_ack` and a fresh snapshot. Clients from 1.6 never report `seek`, so they never receive this op (1.6 would have treated an unknown op as pause/toggle).
+
+## Nhạc trên Brick (2.0)
+
+Nguồn **Brick** dùng giao thức dịch vụ nhạc NX Redux v2.1.2 (`brick/src/third_party/nx_music_protocol.h`) qua Unix socket `$NX_MUSIC_SOCKET`, mặc định `/tmp/trimui_music/control.sock`, trên cả ba ROM:
+
+- `SNAPSHOT` mỗi 500 ms khi đang mở Nghe nhạc; `TOGGLE`, `NEXT`, `PREVIOUS`, `SEEK` (vị trí ms, chỉ khi `capabilities` có `MUSIC_CAP_SEEK`).
+- `SET_VOLUME` nhận **0..20** (nấc âm lượng của ROM). `snapshot.volume` là 0..1.
+
+Không có socket đó (NXT Retro Music 2.5 trên Stock/NextUI), Desk đọc socket phiên của Music, chỉ để hiển thị: gửi `STATUS\n`, nhận `VISIBLE|HIDDEN pid=… playback=0|1|2 position_ms=… codec=… track=<đường dẫn>`. Đường dẫn thử lần lượt: `$NXT_MUSIC_SESSION_SOCKET`, `/tmp/nxt-retro-music-stock-<uid>/session.sock`, `/tmp/nxt-retro-music-spotify-<uid>.sock`, `/tmp/nxt-retro-music-nxredux-<uid>.sock`, `/tmp/nxt-retro-music-<uid>.sock`. Tên bài, ca sĩ, album, bìa và độ dài đọc từ file (ID3v2, FLAC, WAV; MP3 Xing/VBRI) hoặc ảnh `cover/folder/front.jpg` cạnh bài. Âm lượng lúc này đổi âm lượng máy (libmsettings).
+
+Muốn Desk điều khiển Music trên Stock/NextUI, Music chỉ cần mở cùng dịch vụ nhạc ở trên (xem `docs/NXT_RETRO_MUSIC_CONG_DIEU_KHIEN.md`).

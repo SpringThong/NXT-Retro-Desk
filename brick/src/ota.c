@@ -50,10 +50,10 @@ void ota_sheet_key(Key k){if(k==K_A){pthread_mutex_lock(&lock);int s=state;pthre
 void ota_sheet_draw(float x,float y,float w,bool draw,float*height){
  *height=U(37);if(!draw)return;const Theme*t=T();char line[240],latest[40],text[220];pthread_mutex_lock(&lock);snprintf(text,sizeof text,"%s",status);snprintf(latest,sizeof latest,"%s",version);int s=state;pthread_mutex_unlock(&lock);
  txt(ui(3,700),x,y,w,t->ink,"Cập nhật OTA · NXT Desk");y+=U(6);
- snprintf(line,sizeof line,"Đang dùng: %s Public · %s",DESK_VERSION,!strcmp(desk_rom(),"stock")?"Stock":"NX Redux");txt(ui(2.1f,600),x,y,w,t->ink,line);y+=U(4.5f);
+ snprintf(line,sizeof line,"Đang dùng: %s · %s",DESK_VERSION,desk_rom_label());txt(ui(2.1f,600),x,y,w,t->ink,line);y+=U(4.5f);
  if(latest[0]){snprintf(line,sizeof line,"Bản trên GitHub: %s",latest);txt(ui(2,400),x,y,w,t->mut,line);y+=U(4);}
  y+=text_wrap(S.cv,ui(2.2f,600),x,y,w,3,s==ERROR?t->warn:t->ac,text)+U(3);
- y+=text_wrap(S.cv,ui(1.85f,400),x,y,w,3,t->mut,"Tải đúng gói NX Redux hoặc Stock, xác thực SHA-256 rồi cài. Bản trước được sao lưu; dữ liệu người dùng giữ riêng.")+U(2);
+ y+=text_wrap(S.cv,ui(1.85f,400),x,y,w,3,t->mut,"Tải đúng gói của ROM đang dùng (NX Redux, NextUI hoặc Stock), xác thực SHA-256 rồi cài. Bản trước được sao lưu; dữ liệu người dùng giữ riêng.")+U(2);
  text_wrap(S.cv,ui(1.8f,400),x,y,w,2,t->mut,"Nếu bản mới yêu cầu EXE/APK mới, tải bộ nhận tương ứng trong GitHub Releases.");y+=U(7);
  txt(ui(1.85f,400),x,y,w,t->mut,"A: Kiểm tra / Tải / Cài · Y: Kiểm tra lại · B: Cài đặt");
 }

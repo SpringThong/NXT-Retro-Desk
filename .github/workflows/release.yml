@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Two steps so the files people test are the files that ship:
+#   mode=draft    build everything and put it in a draft release (devices see nothing yet)
+#   mode=publish  publish that draft unchanged and point ota/manifest.json at its ZIPs
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'draft = build vào bản nháp · publish = công khai bản nháp + bật OTA'
+        type: choice
+        options: [draft, publish]
+        default: draft
+permissions: { contents: write }
+env:
+  VERSION: '2.0'
+  TAG: v2.0
+  APK_SHA1: '1A:C3:06:AA:6B:09:73:86:37:29:62:3B:04:8B:24:C6:AA:18:6C:99'
+jobs:
+  brick:
+    if: inputs.mode == 'draft'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: TrimUI tg5040 toolchain (pinned, checked)
+        run: |
+          curl -fsSL -o gcc.tar.xz https://github.com/LoveRetro/gcc-arm-8.3-aarch64-tg5040/releases/download/v8.3.0-20260204-190602-d37268f5/gcc-8.3.0-aarch64-nextui-linux-gnu-x86_64-host.tar.xz
+          echo "d4ac4ef1968668f93f625f2b226c69d74739ae58ff640d2ce3aaae6b4d1b93d3  gcc.tar.xz" | sha256sum -c
+          curl -fsSL -o sdk.tgz https://github.com/trimui/toolchain_sdk_smartpro/releases/download/20231018/SDK_usr_tg5040_a133p.tgz
+          echo "b6b615d03204e9d9bb1a91c31de0c3402434f6b8fc780743fa88a5f1da6f3c79  sdk.tgz" | sha256sum -c
+          mkdir -p $HOME/tg5040/compiler && tar -xJf gcc.tar.xz -C $HOME/tg5040/compiler --strip-components=2
+          mkdir -p $HOME/tg5040/compiler/aarch64-nextui-linux-gnu/libc && chmod -R u+w $HOME/tg5040/compiler/aarch64-nextui-linux-gnu/libc && tar -xzf sdk.tgz -C $HOME/tg5040/compiler/aarch64-nextui-linux-gnu/libc
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.23.x' }
+      - run: sudo apt-get install -y libfreetype-dev libpng-dev libssl-dev zlib1g-dev
+      - run: python3 tools/build-release.py --tg5040 $HOME/tg5040/compiler
+      - uses: actions/upload-artifact@v4
+        with: { name: brick, path: dist/* }
+  pc:
+    if: inputs.mode == 'draft'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - run: dotnet publish pc/NxtDesk/NxtDesk.csproj -c Release -o out
+      - uses: actions/upload-artifact@v4
+        with: { name: pc, path: out/*.exe }
+  android:
+    if: inputs.mode == 'draft'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Signing key from secrets (optional)
+        env: { KEY_B64: '${{ secrets.NXT_DESK_KEYSTORE_B64 }}' }
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/nxt-desk.jks"
+            echo "NXT_DESK_KEYSTORE_FILE=$RUNNER_TEMP/nxt-desk.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Chưa có secret NXT_DESK_KEYSTORE_B64 · APK ký bằng khóa debug, sẽ không được đưa vào release"
+          fi
+      - run: gradle -p android assembleRelease testReleaseUnitTest lintRelease
+        env:
+          NXT_DESK_KEYSTORE_PASSWORD: '${{ secrets.NXT_DESK_KEYSTORE_PASSWORD }}'
+          NXT_DESK_KEY_ALIAS: '${{ secrets.NXT_DESK_KEY_ALIAS }}'
+          NXT_DESK_KEY_PASSWORD: '${{ secrets.NXT_DESK_KEY_PASSWORD }}'
+      - name: Check APK certificate
+        run: |
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n1)
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner
+          "$SIGNER" verify --print-certs "$APK" | tee cert.txt
+          if grep -qi "SHA-1 digest: $(echo "$APK_SHA1" | tr -d ':' | tr 'A-F' 'a-f')" cert.txt; then echo ok > android-signed.txt; else echo debug > android-signed.txt; fi
+          cp "$APK" "NXT_Desk_Android_v$VERSION.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: "NXT_Desk_Android_v*.apk\nandroid-signed.txt" }
+  draft:
+    if: inputs.mode == 'draft'
+    needs: [brick, pc, android]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dl }
+      - name: Assemble release files
+        run: |
+          set -eu
+          mkdir -p dist
+          cp dl/brick/* dist/
+          cp "$(ls dl/pc/*.exe | head -n1)" "dist/NXT_Desk_PC_v$VERSION.exe"
+          cp docs/HUONG_DAN_v$VERSION.md dist/
+          if [ "$(cat dl/android/android-signed.txt)" = ok ]; then
+            cp dl/android/NXT_Desk_Android_v$VERSION.apk dist/
+            python3 tools/make-full.py dist
+          else
+            echo "::warning::APK chưa ký đúng khóa trong APK_CERTIFICATE.txt · bỏ APK và gói Full"
+          fi
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Draft release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -eu
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "::error::$TAG đã công khai, không ghi đè"; exit 1; }
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --title "NXT Retro Desk $VERSION" --notes-file docs/RELEASE_NOTES_v$VERSION.md --target "$GITHUB_SHA"
+          fi
+  publish:
+    if: inputs.mode == 'publish'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - name: Use the exact files of the draft
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -eu
+          [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "::error::Không có bản nháp $TAG"; exit 1; }
+          mkdir -p dist && gh release download "$TAG" -D dist
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          for rom in NXRedux NextUI Stock; do test -s "dist/NXT_Retro_Desk_v${VERSION}_${rom}.zip"; done
+          gh release edit "$TAG" --draft=false --latest
+          python3 tools/make-manifest.py dist
+      - name: Check the public download URLs match
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import hashlib,json,time,urllib.request
+          m=json.load(open('ota/manifest.json'))
+          for rom,p in m['packages'].items():
+              for attempt in range(10):
+                  try:
+                      data=urllib.request.urlopen(p['url'],timeout=120).read();break
+                  except Exception as e:
+                      print(rom,'retry',e);time.sleep(15)
+              else: raise SystemExit(rom+': download failed')
+              assert len(data)==p['size'] and hashlib.sha256(data).hexdigest()==p['sha256'],rom
+              print(rom,'ok',p['size'])
+          PY
+      - name: Commit OTA manifest
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ota/manifest.json
+          git commit -m "OTA: NXT Retro Desk $VERSION for NX Redux, NextUI and Stock"
+          git push origin HEAD:main

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Real local HTTP -> OTA UI, both ROM selections, SHA rejection and About QR."""
+"""Real local HTTP -> OTA UI, the three ROM selections, SHA rejection and About QR."""
 import hashlib,http.server,json,os,socketserver,subprocess,tempfile,threading
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 OUT=Path(os.environ.get('DESK_TEST_OUT',tempfile.mkdtemp())).resolve();OUT.mkdir(exist_ok=True,parents=True)
 payload=b'NXT OTA transfer test\n'*(1024*1024)  # >20 MiB, exercises the new file streaming limit.
 digest=hashlib.sha256(payload).hexdigest()
-for rom,mode in [('nxredux','new'),('stock','new'),('nxredux','bad-sha'),('stock','current')]:
+for rom,mode in [('nxredux','new'),('nextui','new'),('stock','new'),('nextui','bad-sha'),('stock','current')]:
  requested=[]
  class Handler(http.server.BaseHTTPRequestHandler):
   def do_GET(self):
    requested.append(self.path)
    if self.path=='/manifest.json':
     asset=lambda r:{'url':f'http://127.0.0.1:{self.server.server_address[1]}/{r}.zip','sha256':'0'*64 if mode=='bad-sha' else digest,'size':len(payload)}
-    data=json.dumps({'schema':1,'version':'1.6' if mode=='current' else '1.6.1','build':16001 if mode=='current' else 16002,'packages':{'nxredux':asset('nxredux'),'stock':asset('stock')}}).encode()
+    data=json.dumps({'schema':1,'version':'2.0' if mode=='current' else '2.0.1','build':20000 if mode=='current' else 20001,'packages':{'nxredux':asset('nxredux'),'nextui':asset('nextui'),'stock':asset('stock')}}).encode()
    else:data=payload
    self.send_response(200);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
   def log_message(self,*args):pass

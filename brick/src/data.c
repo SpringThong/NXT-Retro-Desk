@@ -545,18 +545,18 @@ void music_spectrum(Src src,const float *bands,int n){spectrum_set(src==SRC_PC?1
 static int16_t vis[MUSIC_VIS_SAMPLE_COUNT]; static bool vis_ok; static uint32_t req_id;
 static int nx_request(uint16_t cmd, const void *payload, uint32_t plen, MusicResponseWire *r) {
 	const char *sp = getenv(MUSIC_SERVICE_SOCKET_ENV); if (!sp) sp = MUSIC_SERVICE_DEFAULT_SOCKET;
-	int fd = socket(AF_UNIX, SOCK_STREAM, 0); if (fd < 0) return -1;
+	int fd = socket(AF_UNIX, SOCK_STREAM, 0); if (fd < 0) return MUSIC_SERVICE_TRANSPORT_ERROR;
 	struct sockaddr_un a = {.sun_family = AF_UNIX}; snprintf(a.sun_path, sizeof a.sun_path, "%s", sp);
 	struct timeval tv = {0, 150000}; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-	if (connect(fd, (struct sockaddr *)&a, sizeof a) < 0) { close(fd); return -1; }
+	if (connect(fd, (struct sockaddr *)&a, sizeof a) < 0) { close(fd); return MUSIC_SERVICE_TRANSPORT_ERROR; }
 	MusicFrameHeader h = {MUSIC_SERVICE_MAGIC, MUSIC_SERVICE_PROTOCOL_VERSION, cmd, ++req_id, plen};
-	if (send(fd, &h, sizeof h, MSG_NOSIGNAL) != (ssize_t)sizeof h || (plen && send(fd, payload, plen, MSG_NOSIGNAL) != (ssize_t)plen)) { close(fd); return -1; }
+	if (send(fd, &h, sizeof h, MSG_NOSIGNAL) != (ssize_t)sizeof h || (plen && send(fd, payload, plen, MSG_NOSIGNAL) != (ssize_t)plen)) { close(fd); return MUSIC_SERVICE_TRANSPORT_ERROR; }
 	MusicFrameHeader rh; size_t got = 0; char *dst = (char *)&rh;
-	while (got < sizeof rh) { ssize_t k = recv(fd, dst + got, sizeof rh - got, 0); if (k <= 0) { close(fd); return -1; } got += k; }
-	if (rh.magic != MUSIC_SERVICE_MAGIC || rh.payload_length < sizeof *r - sizeof r->snapshot) { close(fd); return -1; }
+	while (got < sizeof rh) { ssize_t k = recv(fd, dst + got, sizeof rh - got, 0); if (k <= 0) { close(fd); return MUSIC_SERVICE_TRANSPORT_ERROR; } got += k; }
+	if (rh.magic != MUSIC_SERVICE_MAGIC || rh.payload_length < sizeof *r - sizeof r->snapshot) { close(fd); return MUSIC_SERVICE_TRANSPORT_ERROR; }
 	size_t want = rh.payload_length < sizeof *r ? rh.payload_length : sizeof *r; got = 0; dst = (char *)r; memset(r, 0, sizeof *r);
 	while (got < want) { ssize_t k = recv(fd, dst + got, want - got, 0); if (k <= 0) break; got += k; }
-	close(fd); return got == want ? r->status : -1;
+	close(fd); return got == want ? r->status : MUSIC_SERVICE_TRANSPORT_ERROR;
 }
 void music_cover_reset(void);
 static void set_cover(const char *p) {
@@ -568,24 +568,31 @@ static void set_cover(const char *p) {
 }
 static pthread_mutex_t music_lock=PTHREAD_MUTEX_INITIALIZER;
 static unsigned brick_caps;
+/* 0 nothing, 1 NX music service (full control), 2 NXT Retro Music status only */
+static int music_link, music_link_latest;
+int music_session_snapshot(MusicResponseWire *r);
+int music_brick_link(void){return music_link;}
 static MusicResponseWire music_latest;
 static int music_status=-1, music_pending;
 static void *music_worker(void *unused) { (void)unused;for(;;){
-    if(music_src==0&&!session_hidden()){MusicResponseWire r={0};int st=nx_request(MUSIC_CMD_SNAPSHOT,NULL,0,&r);pthread_mutex_lock(&music_lock);music_latest=r;music_status=st;music_pending=1;pthread_mutex_unlock(&music_lock);}
+    if(music_src==0&&!session_hidden()){MusicResponseWire r={0};int st=nx_request(MUSIC_CMD_SNAPSHOT,NULL,0,&r),link=1;
+     /* Music 2.5 on Stock / NextUI has no control socket: show what it plays. */
+     if(st==MUSIC_SERVICE_TRANSPORT_ERROR){link=music_session_snapshot(&r)==0?2:0;st=link?r.status:-1;}
+     pthread_mutex_lock(&music_lock);music_latest=r;music_status=st;music_link_latest=link;music_pending=1;pthread_mutex_unlock(&music_lock);}
     usleep(session_hidden()?5000000:500000);
 }return NULL;}
 void music_worker_start(void) { pthread_t th;if(!pthread_create(&th,NULL,music_worker,NULL))pthread_detach(th); }
 static void music_poll_apply(void) {
 	if (music_src != 0) return;   /* PC / phone snapshots arrive over the link */
 	MusicResponseWire r;
-	pthread_mutex_lock(&music_lock); r=music_latest; int status=music_status; music_pending=0; pthread_mutex_unlock(&music_lock);
+	pthread_mutex_lock(&music_lock); r=music_latest; int status=music_status; music_link=music_link_latest; music_pending=0; pthread_mutex_unlock(&music_lock);
 	if (status != 0 || !r.snapshot.loaded) { if (S.mu.ok) { S.mu.ok = false; S.mu.state = 0; dirty(); } vis_ok = false; return; }
 	MusicSnapshotWire *s = &r.snapshot; MusicSnap *m = &S.mu; brick_caps = s->capabilities;
 	bool ch = !m->ok || m->state != s->state || strcmp(m->title, s->title);
 	m->ok = true; m->state = s->state; m->pos = s->position_ms; m->dur = s->duration_ms; m->vol = (int)lroundf(s->volume * 100); m->at = now_ms();
 	snprintf(m->title, sizeof m->title, "%s", s->title[0] ? s->title : strrchr(s->current_file, '/') ? strrchr(s->current_file, '/') + 1 : s->current_file);
 	snprintf(m->artist, sizeof m->artist, "%s", s->artist[0] ? s->artist : "Không rõ nghệ sĩ"); snprintf(m->album, sizeof m->album, "%s", s->album);
-	memcpy(vis,s->visualization_samples,sizeof vis);vis_ok=s->state==1;float bins[28];pcm_bands(vis,s->output_sample_rate,bins);spectrum_set(0,bins,28);
+	if(music_link==1){memcpy(vis,s->visualization_samples,sizeof vis);vis_ok=s->state==1;float bins[28];pcm_bands(vis,s->output_sample_rate,bins);spectrum_set(0,bins,28);}else vis_ok=false;
 	set_cover(s->artwork_path);
 	if (ch) dirty();
 }
@@ -619,7 +626,8 @@ static void iphone_bands(float *target){
 }
 void music_bands(float *out,int n){
  int index=music_src<0||music_src>3?0:music_src;
- if(index==3){float t[28];bool playing=S.mu.ok&&S.mu.state==1;if(playing)iphone_bands(t);else memset(t,0,sizeof t);spectrum_set(3,t,28);}
+ /* No audio reaches Desk from the iPhone or from Music without its control socket. */
+ if(index==3||(index==0&&music_link==2)){float t[28];bool playing=S.mu.ok&&S.mu.state==1;if(playing)iphone_bands(t);else memset(t,0,sizeof t);spectrum_set(index,t,28);}
  pthread_mutex_lock(&spectrum_m);
  bool valid=S.mu.state==1&&(uint32_t)(now_ms()-spectra[index].at)<1500;
  float dt=S.dt>0?fminf(S.dt,.1f):.016f;
@@ -631,11 +639,16 @@ static int source_for(Src src){return src==SRC_PC?1:src==SRC_AND?2:3;}
 void music_remote_seek(Src src,bool can){remote_seek[source_for(src)]=can;}
 static unsigned long long media_id(void){static unsigned command_id;return (unsigned long long)time(NULL)*1000000ull+(now_ms()%1000)*1000ull+(++command_id%1000);}
 void music_cmd(int cmd, int value) {
-	if(cmd==25&&music_src==0){value=S.mu.vol+value;if(value<0)value=0;if(value>100)value=100;cmd=24;}
 	if (music_src == 0) {
-		MusicResponseWire r; MusicIntRequest v = {value};
-		if (cmd == MUSIC_CMD_SET_VOLUME) { struct { float v; } fv = {value / 100.f}; (void)fv; nx_request(MUSIC_CMD_SET_VOLUME, &v, sizeof v, &r); }
-		else if (nx_request((uint16_t)cmd, NULL, 0, &r) != 0) { toast("Chưa có nhạc trên Brick · mở NXT Retro Music để phát"); return; }
+		MusicResponseWire r;
+		if (cmd == 25) {
+			/* The music service takes the ROM's 0..20 volume steps. */
+			int step = value > 0 ? 1 : -1, target = (S.mu.vol + 2) / 5 + step; if (target < 0) target = 0; if (target > 20) target = 20;
+			MusicIntRequest v = {target};
+			if (music_link != 1 || nx_request(MUSIC_CMD_SET_VOLUME, &v, sizeof v, &r) != 0) target = hw_volume(step);
+			S.mu.vol = target * 5; music_poll(); return;
+		}
+		if (nx_request((uint16_t)cmd, NULL, 0, &r) != 0) { toast(music_link == 2 && S.mu.ok ? "NXT Retro Music bản này chưa nhận lệnh từ Desk · cần bản Music mới" : "Chưa có nhạc trên Brick · mở NXT Retro Music để phát"); return; }
 		music_poll(); return;
 	}
 	if(music_src==3){
@@ -649,7 +662,7 @@ void music_cmd(int cmd, int value) {
 	if (music_src == 1) { if (S.pc.link != 2) { toast("PC chưa kết nối"); return; } link_send(SRC_PC, j); }
 	else { if (!S.ph[SRC_AND].on) { toast("Android chưa kết nối"); return; } link_send(SRC_AND, j); }
 }
-/* Seek: Brick player and 1.9 Android/PC apps take a position; iPhone players
+/* Seek: Brick player and 2.0 Android/PC apps (1.9 too) take a position; iPhone players
  * take AMS "skip forward/backward" with a step chosen by the iPhone app. */
 bool music_can_seek(void){
 	switch(music_src){
@@ -669,8 +682,8 @@ void music_seek(int seconds){
 		return;
 	}
 	if(!music_can_seek()){
-		if(music_src==1||music_src==2)toast(S.mu.ok?"Cập nhật app %s lên 1.9 để tua, hoặc trình phát chưa hỗ trợ":"Chưa có nhạc để tua",music_src==1?"PC":"Android");
-		else toast("Trình phát chưa hỗ trợ tua");
+		if(music_src==1||music_src==2)toast(S.mu.ok?"Cập nhật app %s lên 2.0 để tua, hoặc trình phát chưa hỗ trợ":"Chưa có nhạc để tua",music_src==1?"PC":"Android");
+		else toast(music_src==0&&music_link==2&&S.mu.ok?"NXT Retro Music bản này chưa nhận lệnh tua từ Desk":"Trình phát chưa hỗ trợ tua");
 		return;
 	}
 	int target=music_position()+seconds*1000;if(target<0)target=0;if(S.mu.dur>0&&target>S.mu.dur-1000)target=S.mu.dur-1000;if(target<0)target=0;

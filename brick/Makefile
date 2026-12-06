@@ -5,13 +5,13 @@
 TG5040   ?= /home/claude/tg5040/compiler
 CROSS    ?= $(TG5040)/bin/aarch64-nextui-linux-gnu-
 SYSROOT  ?= $(TG5040)/aarch64-nextui-linux-gnu/libc
-VERSION  := 1.9
+VERSION  := 2.0
 HOST_CFLAGS ?= $(shell pkg-config --cflags freetype2 libpng openssl) $(shell pkg-config --exists libjpeg && echo -DHAVE_JPEG)
 HOST_LIBS_JPEG := $(shell pkg-config --exists libjpeg && pkg-config --libs libjpeg)
 HOST_LIBS ?= $(shell pkg-config --libs freetype2 libpng openssl) $(HOST_LIBS_JPEG)
 
 SRC := src/main.c src/compose.c src/focus.c src/theme.c src/ui.c src/overlay.c src/scr_main.c src/scr_desk.c src/fx.c src/lunar.c src/agenda.c src/agenda_ui.c src/about.c src/ota.c src/update_install.c \
-       src/data.c src/perf.c src/assets.c src/desktop_osd.c src/bt_ancs.c src/net.c src/hw.c src/session.c src/gfx.c src/font.c src/img.c src/third_party/cJSON.c
+       src/data.c src/music_session.c src/perf.c src/assets.c src/desktop_osd.c src/bt_ancs.c src/net.c src/hw.c src/session.c src/gfx.c src/font.c src/img.c src/third_party/cJSON.c
 WARN := -Wall -Wno-misleading-indentation -Wno-unused-result -Wno-format-truncation -Wno-stringop-truncation
 
 host: build/host/nxt-retro-desk

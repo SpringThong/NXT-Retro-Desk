@@ -9,7 +9,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-const char *desk_rom(void){const char *r=getenv("NXT_DESK_ROM");return r&&!strcmp(r,"stock")?"stock":"nxredux";}
+/* Package flavour, set by each launcher: stock, nextui or nxredux (default). */
+const char *desk_rom(void){const char *r=getenv("NXT_DESK_ROM");return r&&!strcmp(r,"stock")?"stock":r&&!strcmp(r,"nextui")?"nextui":"nxredux";}
+const char *desk_rom_label(void){const char *r=desk_rom();return !strcmp(r,"stock")?"Stock":!strcmp(r,"nextui")?"NextUI":"NX Redux";}
 void about_sheet_draw(float x,float y,float w,bool draw,float *height){
  float top=y;*height=S.sh.i?U(61):U(49);if(!draw)return;const Theme *t=T();char b[200],p[600];
  static Canvas *logo,*qr;
@@ -18,7 +20,7 @@ void about_sheet_draw(float x,float y,float w,bool draw,float *height){
  if(S.sh.i){txt(ui(2.8f,700),x,y,w,t->ink,"Donate · QR ngân hàng");if(qr){float h=U(50),ww=h*qr->w/qr->h;g_image(S.cv,qr,x+(w-ww)/2,y+U(5),ww,h,0,1);}txt(ui(1.8f,400),x,y+U(58),w,t->mut,"A: Thu nhỏ · B: Cài đặt · Cảm ơn bạn đã ủng hộ!");return;}
  if(logo)g_image(S.cv,logo,x,y,U(7),U(7),U(1),1);
  txt(ui(3,700),x+U(9),y,w-U(9),t->ink,"NXT Retro Desk · " DESK_VERSION);
- snprintf(b,sizeof b,"Public · %s · Brick / Brick Pro",!strcmp(desk_rom(),"stock")?"Stock":"NX Redux");
+ snprintf(b,sizeof b,"%s · Brick / Brick Pro",desk_rom_label());
  txt(ui(1.8f,400),x+U(9),y+U(4.4f),w-U(9),t->mut,b);y+=U(10);
  float left=w*.59f;
  y+=text_wrap(S.cv,ui(2.2f,600),x,y,left,2,t->ink,"Nguyễn Xuân Thông (Spring Thông)")+U(1.8f);

@@ -19,7 +19,7 @@ jobs:
       - run: sudo apt-get install -y libfreetype-dev libpng-dev libssl-dev zlib1g-dev
       - run: python3 tools/build-release.py --tg5040 $HOME/tg5040/compiler
       - uses: actions/upload-artifact@v4
-        with: { name: NXT_Retro_Desk_NXRedux_Stock, path: dist/* }
+        with: { name: NXT_Retro_Desk_Brick, path: dist/* }
   pc:
     runs-on: windows-latest
     steps:
@@ -28,7 +28,7 @@ jobs:
         with: { dotnet-version: '8.0.x' }
       - run: dotnet publish pc/NxtDesk/NxtDesk.csproj -c Release -o out
       - uses: actions/upload-artifact@v4
-        with: { name: NXT_Desk_PC_v1.9, path: out/*.exe }
+        with: { name: NXT_Desk_PC_v2.0, path: out/*.exe }
   android:
     runs-on: ubuntu-22.04
     steps:
@@ -39,4 +39,4 @@ jobs:
         with: { gradle-version: '8.7' }
       - run: gradle -p android assembleRelease testReleaseUnitTest lintRelease
       - uses: actions/upload-artifact@v4
-        with: { name: NXT_Desk_Android_v1.9, path: android/app/build/outputs/apk/release/*.apk }
+        with: { name: NXT_Desk_Android_v2.0, path: android/app/build/outputs/apk/release/*.apk }

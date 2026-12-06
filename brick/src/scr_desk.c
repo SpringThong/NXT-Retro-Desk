@@ -390,7 +390,7 @@ void scr_music(void) {
 	viz_on = false;
 	const Theme *t = T(); char b[200]; MusicSnap *m = &S.mu;
  extern int bg_visual_id;char key[1400];
- snprintf(key,sizeof key,"%d|%s|%d|%d|%d|%d|%d|%d|%d|%d|%p|%s|%s|%s|%s",bg_visual_id,t->id,ST.glass,music_src,S.amb,m->ok,m->state,S.pc.link,(S.ph[0].on|(S.ph[1].on<<1)|(iphone_music_ready()<<2)|(bt_ancs_link()<<3)),music_can_seek(),(void*)m->cover,m->cover_path,m->title,m->artist,m->album);
+ snprintf(key,sizeof key,"%d|%s|%d|%d|%d|%d|%d|%d|%d|%d|%p|%s|%s|%s|%s",bg_visual_id,t->id,ST.glass,music_src,S.amb,m->ok,m->state,S.pc.link,(S.ph[0].on|(S.ph[1].on<<1)|(iphone_music_ready()<<2)|(bt_ancs_link()<<3)|(music_brick_link()<<5)),music_can_seek(),(void*)m->cover,m->cover_path,m->title,m->artist,m->album);
  if(music_static&&!strcmp(key,music_static_key)){g_copy(S.cv,music_static);viz_on=true;music_dynamic();return;}
  Canvas *target=S.cv;if(!music_static)music_static=cv_new(W_,H_);
  if(music_static){S.cv=music_static;g_clear(S.cv,0);}
@@ -414,7 +414,7 @@ void scr_music(void) {
 		: bt_ancs_link() == 2 ? "iPhone nối qua Bluetooth thường" : iphone_music_ready() ? "Mở nhạc trên iPhone" : S.ph[SRC_IOS].on ? "Chờ dịch vụ nhạc iPhone" : "iPhone chưa kết nối";
 	float used = text_wrap(S.cv, tt, rx, y, rw, 2, t->ink, ok ? m->title : empty);
 	y += fmaxf(used, U(4.4f) * 1.1f) + U(.6f);
-	if (ok) snprintf(b, sizeof b, "%s%s%s", m->artist, m->album[0] ? " · " : "", m->album); else snprintf(b, sizeof b, "%s", music_src == 0 ? "Mở NXT Retro Music hoặc Music của NX Redux để phát" : music_src == 3 && bt_ancs_link() == 2 ? "Vào Cài đặt › Kết nối › iPhone để ghép lại qua BLE" : "Mở trình phát nhạc trên thiết bị");
+	if (ok) snprintf(b, sizeof b, "%s%s%s", m->artist, m->album[0] ? " · " : "", m->album); else snprintf(b, sizeof b, "%s", music_src == 0 ? (strcmp(desk_rom(), "nxredux") ? "Mở NXT Retro Music để phát nhạc trên thẻ" : "Mở NXT Retro Music hoặc Music của NX Redux để phát") : music_src == 3 && bt_ancs_link() == 2 ? "Vào Cài đặt › Kết nối › iPhone để ghép lại qua BLE" : "Mở trình phát nhạc trên thiết bị");
 	txt(ui(2.4f, 400), rx, y, rw, t->mut, b); y += U(2.4f) * 1.35f + U(2.2f);
 	music_rx=rx;music_rw=rw;music_time_y=y;
 	y += LBH() + U(2);
@@ -430,7 +430,7 @@ void scr_music(void) {
 	y += vh + U(1.2f);
 	if (!S.amb) {
 	static const char *NOTE[] = {"Phát bằng NXT Retro Music, giữ EQ và đường âm thanh của Brick", "Brick là remote: điều khiển trình phát trên PC", "Điều khiển nhạc đang phát trên Android", "Nhạc trên iPhone qua Bluetooth · phổ minh họa"};
-	snprintf(b, sizeof b, "%s", NOTE[music_src]);
+	snprintf(b, sizeof b, "%s", music_src == 0 && music_brick_link() == 2 ? "NXT Retro Music · chỉ xem bài, Music chưa nhận lệnh" : NOTE[music_src]);
 	txt(ui(1.85f, 400), rx, y, rw, t->mut, b);}
  if(music_static){S.cv=target;g_copy(target,music_static);snprintf(music_static_key,sizeof music_static_key,"%s",key);}
  music_dynamic();

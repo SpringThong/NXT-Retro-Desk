@@ -9,8 +9,8 @@
 #include <pthread.h>
 #include <time.h>
 
-#define DESK_VERSION "1.9"
-#define DESK_BUILD 19000
+#define DESK_VERSION "2.0"
+#define DESK_BUILD 20000
 #define DESK_STR_(x) #x
 #define DESK_STR(x) DESK_STR_(x)
 #define DESK_SESSION_ID DESK_VERSION "-" DESK_STR(DESK_BUILD)
@@ -52,6 +52,8 @@ bool link_test_wifi(void); void link_new_code(void);
 void bt_ancs_counts(char*,size_t); bool bt_ancs_answer(bool); bool bt_ancs_prompting(void); const char *bt_ancs_code(void); int bt_ancs_link(void); bool bt_ancs_paired(void); bool bt_ancs_pairing(void); void bt_ancs_forget(void);
 void bt_ancs_pair_watch(void);bool bt_ancs_cancel_pair(void);void bt_ancs_start(void);void bt_ancs_stop(void);void bt_ancs_poll(void);bool bt_ancs_connected(void);const char *bt_ancs_status(void);
 const char *desk_rom(void);
+const char *desk_rom_label(void);
+int music_brick_link(void);      /* 0 none, 1 NX music service, 2 NXT Retro Music status only */
 void about_sheet_draw(float,float,float,bool,float*);
 void ota_sheet_draw(float,float,float,bool,float*);
 void ota_sheet_key(Key);

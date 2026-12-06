@@ -57,7 +57,7 @@ sealed class TrayApp : ApplicationContext
         menu.Items.Add("Kiểm tra bản mới / Cập nhật", null, (_,_) => OpenPage("https://github.com/SpringThong/NXT-Retro-Desk/releases/latest"));
         menu.Items.Add("Thông tin / Donate", null, (_,_) => new AboutForm().Show());
         menu.Items.Add("Thoát", null, (_, _) => { link.Dispose(); tray!.Visible = false; System.Windows.Forms.Application.Exit(); });
-        tray = new NotifyIcon { Icon = DeskBrand.Icon, Text = "NXT Desk 1.9", Visible = true, ContextMenuStrip = menu };
+        tray = new NotifyIcon { Icon = DeskBrand.Icon, Text = "NXT Desk 2.0", Visible = true, ContextMenuStrip = menu };
         tray.DoubleClick += (_, _) => new MonitorForm(link).Show();
         ui.Tick += (_, _) => { status.Text = link.StatusText; tray.Text = ("NXT Desk · " + link.StatusText)[..Math.Min(63, ("NXT Desk · " + link.StatusText).Length)]; };
         ui.Start();
@@ -92,7 +92,7 @@ sealed class PairForm : Form
 
     public PairForm(Link link, Config cfg)
     {
-        Text = "Ghép đôi NXT Desk 1.9 với Brick"; Icon=DeskBrand.Icon; Width = 520; Height = 420; StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10);
+        Text = "Ghép đôi NXT Desk 2.0 với Brick"; Icon=DeskBrand.Icon; Width = 520; Height = 420; StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10);
         var btn = new Button { Text = "Ghép đôi", Dock = DockStyle.Bottom, Height = 44, Font = new Font("Segoe UI", 12, FontStyle.Bold) };
         var head = new Label { Text = "Brick đang phát trên mạng Wi-Fi này:", Dock = DockStyle.Top, Height = 26 };
         Controls.Add(list); Controls.Add(ip); Controls.Add(head); Controls.Add(code); Controls.Add(info); Controls.Add(btn);

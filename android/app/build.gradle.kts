@@ -8,8 +8,8 @@ android {
         applicationId = "vn.nguyenxuanthong.nxtdesk"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19000
-        versionName = "1.9"
+        versionCode = 20000
+        versionName = "2.0"
     }
     if(!nxtKeystore.isNullOrBlank()) signingConfigs.create("nxtRelease") {
         storeFile = file(nxtKeystore)

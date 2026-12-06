@@ -188,7 +188,7 @@ static const char *ONOFF(int v) { return v ? "Bật" : "Tắt"; }
 #define SET_N 18
 static void set_row(int i, Row *r) {
  if(i==17){snprintf(r->l,sizeof r->l,"Tự ẩn thanh tab khi không thao tác");if(ST.desk_idle)snprintf(r->v,sizeof r->v,"%d giây ‹›",ST.desk_idle);else snprintf(r->v,sizeof r->v,"Tắt ‹›");return;}
- if(i==15){snprintf(r->l,sizeof r->l,"Cập nhật OTA");snprintf(r->v,sizeof r->v,"Kiểm tra bản mới");return;}if(i==16){snprintf(r->l,sizeof r->l,"Thông tin / Tác giả / Donate");snprintf(r->v,sizeof r->v,"v" DESK_VERSION " Public");return;}
+ if(i==15){snprintf(r->l,sizeof r->l,"Cập nhật OTA");snprintf(r->v,sizeof r->v,"Kiểm tra bản mới");return;}if(i==16){snprintf(r->l,sizeof r->l,"Thông tin / Tác giả / Donate");snprintf(r->v,sizeof r->v,"v" DESK_VERSION " · %s",desk_rom_label());return;}
  if(i==0){snprintf(r->l,sizeof r->l,"Kết nối thiết bị");snprintf(r->v,sizeof r->v,"Android · iPhone · PC");return;}if(i==1){snprintf(r->l,sizeof r->l,"Hình nền và nền mờ");snprintf(r->v,sizeof r->v,"Có sẵn · Online · Tự đổi");return;}i-=2;
 	static const char *EM[] = {"Hỏi mỗi lần", "Luôn chạy nền", "Luôn tắt hẳn"}, *SM[] = {"Đồng hồ", "Thời tiết", "Thư viện ảnh online"}, *PR[] = {"Hiện đầy đủ", "Chỉ tên người gửi", "Ẩn hết"}, *DM[] = {"Tắt", "Sau 30 giây", "Sau 2 phút"}, *NM[] = {"Tự động 22h–6h", "Luôn bật", "Tắt"};
 	const char *L[13] = {"Giao diện", "Hiệu ứng Liquid Glass (bộ Tối giản)", "Khi thoát app", "Mở app khi chưa kết nối", "Thông báo khi chơi game", "Nội dung trên banner", "Tự mở PC khi chạy game", "Cảnh báo nhiệt độ và tụt FPS", "Tự giảm sáng khi không dùng", "Đồng hồ ban đêm (tông đỏ)", "Đồng bộ Google Calendar", "Đồ họa và nhiệt độ", "Thông báo nổi khi chạy nền"};

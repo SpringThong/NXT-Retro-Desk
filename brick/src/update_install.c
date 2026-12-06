@@ -60,7 +60,7 @@ static int extract(FILE*f,uint32_t offset,unsigned flags,unsigned method,uint32_
 }
 int ota_install(const char*live_arg,const char*archive,const char*sha,const char*rom){
  int result=1,lock=-1;FILE*f=NULL;unsigned char*tail=NULL;char live[PATH_MAX],parent[PATH_MAX],stage[PATH_MAX],backup[PATH_MAX],p[PATH_MAX],digest[65];stage[0]=0;
- if(strcmp(rom,"stock")&&strcmp(rom,"nxredux"))goto done;
+ if(strcmp(rom,"stock")&&strcmp(rom,"nxredux")&&strcmp(rom,"nextui"))goto done;
  if(strlen(sha)!=64||ota_sha256_file(archive,digest)||strcmp(sha,digest)){fprintf(stderr,"OTA: SHA-256 mismatch\n");goto done;}
  if(!realpath(live_arg,live))goto done;snprintf(parent,sizeof parent,"%s",live);char*slash=strrchr(parent,'/');if(!slash||!strcmp(parent,"/"))goto done;*slash=0;
  if(strlen(parent)>PATH_MAX-128)goto done;
@@ -72,7 +72,7 @@ int ota_install(const char*live_arg,const char*archive,const char*sha,const char
  size_t ts=total>65557?65557:(size_t)total;tail=malloc(ts);if(!tail||read_at(f,total-ts,tail,ts))goto done;
  long e=-1;for(long i=(long)ts-22;i>=0;i--)if(u32(tail+i)==0x06054b50&&i+22+u16(tail+i+20)==(long)ts){e=i;break;}if(e<0)goto done;
  unsigned char*h=tail+e;unsigned entries=u16(h+10);uint32_t cd=u32(h+16),cd_size=u32(h+12);if(u16(h+4)||u16(h+6)||u16(h+8)!=entries||!entries||entries>2048||(uint64_t)cd+cd_size>(uint64_t)total-ts+e)goto done;
- char prefix[96];snprintf(prefix,sizeof prefix,"%s/",!strcmp(rom,"stock")?"Apps/Nxt_Retro_Desk":"Tools/NXT Retro Desk.pak");size_t prefix_n=strlen(prefix);uint64_t expanded=0;uint32_t pos=cd;int extracted=0;
+ char prefix[96];snprintf(prefix,sizeof prefix,"%s/",!strcmp(rom,"stock")?"Apps/Nxt_Retro_Desk":!strcmp(rom,"nextui")?"Tools/tg5040/NXT Retro Desk.pak":"Tools/NXT Retro Desk.pak");size_t prefix_n=strlen(prefix);uint64_t expanded=0;uint32_t pos=cd;int extracted=0;
  for(unsigned i=0;i<entries;i++){
   unsigned char c[46];if((uint64_t)pos+46>cd+cd_size||read_at(f,pos,c,sizeof c)||u32(c)!=0x02014b50)goto done;
   unsigned flags=u16(c+8),method=u16(c+10),nl=u16(c+28),el=u16(c+30),cl=u16(c+32);uint32_t size=u32(c+24),packed=u32(c+20),offset=u32(c+42),attr=u32(c+38);unsigned type=(attr>>16)&0170000;
@@ -82,7 +82,7 @@ int ota_install(const char*live_arg,const char*archive,const char*sha,const char
   if(strncmp(name,prefix,prefix_n))continue;const char*rel=name+prefix_n;if(!*rel||name[nl-1]=='/')continue;
   if(!strncmp(rel,"userdata/",9)||!strncmp(rel,"data/",5)||!strncmp(rel,".ota",4))goto done;
   if(snprintf(p,sizeof p,"%s/%s",stage,rel)>=(int)sizeof p)goto done;
-  int mode=(!strcmp(rel,"launch.sh")||strstr(rel,".sh")||!strcmp(rel,"bin/tg5040/nxt-retro-desk"))?0755:0644;
+  int mode=(!strcmp(rel,"launch.sh")||strstr(rel,".sh")||!strcmp(rel,"bin/tg5040/nxt-retro-desk")||!strcmp(rel,"bin/tg5040/nxt-desk-ancs"))?0755:0644;
   if(extract(f,offset,flags,method,packed,size,u32(c+16),name,p,mode))goto done;extracted++;
  }
  if(!extracted)goto done;

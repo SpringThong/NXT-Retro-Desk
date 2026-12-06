@@ -6,11 +6,11 @@ Upload the ZIPs first, then commit ota/manifest.json to main (Brick 1.6+ reads i
 import hashlib, json, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-VERSION, BUILD = '1.9', 19000
+VERSION, BUILD = '2.0', 20000
 REPO = 'SpringThong/NXT-Retro-Desk'
 dist = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / 'dist')
 packages = {}
-for rom, suffix in [('nxredux', 'NXRedux'), ('stock', 'Stock')]:
+for rom, suffix in [('nxredux', 'NXRedux'), ('nextui', 'NextUI'), ('stock', 'Stock')]:
     name = f'NXT_Retro_Desk_v{VERSION}_{suffix}.zip'
     data = (dist / name).read_bytes()
     if len(data) > 64 << 20:

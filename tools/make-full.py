@@ -3,14 +3,14 @@
 """Build deterministic, directly extractable Full bundles from verified assets."""
 from pathlib import Path
 import sys,zipfile,hashlib
-out=Path(sys.argv[1]);version='1.9'
+out=Path(sys.argv[1]);version='2.0'
 def put(z,name,data,mode=0o100644):
  info=zipfile.ZipInfo(name,(2026,12,6,0,0,0));info.create_system=3;info.external_attr=mode<<16;info.compress_type=zipfile.ZIP_STORED;z.writestr(info,data)
 with zipfile.ZipFile(out/f'NXT_Retro_Desk_v{version}_Source.zip') as source:
  guide=source.read(f'NXT_Retro_Desk_v{version}_Source/docs/HUONG_DAN_v{version}.md')
  cpu=source.read(f'NXT_Retro_Desk_v{version}_Source/pc/installer/Cai_Bo_Doc_CPU_FPS.cmd')
  cert=source.read(f'NXT_Retro_Desk_v{version}_Source/docs/APK_CERTIFICATE.txt')
-for rom in ['NXRedux','Stock']:
+for rom in ['NXRedux','NextUI','Stock']:
  path=out/f'NXT_Retro_Desk_v{version}_Full_{rom}.zip'
  with zipfile.ZipFile(path,'w') as z:
   with zipfile.ZipFile(out/f'NXT_Retro_Desk_v{version}_{rom}.zip') as brick:
