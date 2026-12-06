@@ -37,7 +37,7 @@ void settings_load(void) {
 #define I(k) ST.k = jint(j, #k, ST.k)
 	I(overlay); I(perf); I(th); I(glass); I(auto_pc); I(gnot); I(priv); I(alerts); I(dim); I(night); I(face); I(city); I(exit_mode); I(start); I(auto_wall); I(blur); I(wsrc); I(wh_topic); I(gallery_interval); I(gallery_topic); I(desk_idle);
 #undef I
-	ST.bt_ancs=0;
+	if(ST.bt_ancs!=0&&ST.bt_ancs!=1)ST.bt_ancs=0;
  if(ST.desk_idle!=0&&ST.desk_idle!=5&&ST.desk_idle!=10&&ST.desk_idle!=15&&ST.desk_idle!=30&&ST.desk_idle!=60)ST.desk_idle=10;
 	if (jint(j, "loc_v", 0) < 2) ST.city = 0;
 	if(ST.gallery_topic<0||ST.gallery_topic>=WH_N)ST.gallery_topic=3;
@@ -80,6 +80,14 @@ void notifs_load(void) {
 		snprintf(n->text, sizeof n->text, "%s", jstr(o, "text", "")); snprintf(n->replied, sizeof n->replied, "%s", jstr(o, "replied", ""));
 		snprintf(n->icon_key,sizeof n->icon_key,"%s",jstr(o,"icon",""));
 		n->src = (Src)(jint(o, "src", 0) % 3);n->via=(LinkPath)jint(o,"via",n->src==SRC_IOS?VIA_PHONE_LINK:VIA_WIFI); n->t = (time_t)jnum(o, "t", 0); n->read = jint(o, "read", 1); n->kind = jint(o, "kind", 0); n->can_reply = jint(o, "reply", 0);
+        if(n->via==VIA_ANCS){
+            if(strchr(n->app,'.') && !strchr(n->app,' ')){
+                bool duplicate=!strcmp(n->from,n->app);
+                const char *label=(strstr(n->app,"zalo")||strstr(n->app,"zingalo"))?"Zalo":"Ứng dụng";
+                snprintf(n->app,sizeof n->app,"%s",label);if(duplicate)snprintf(n->from,sizeof n->from,"%s",label);
+            }
+            if(!*n->icon_key)snprintf(n->icon_key,sizeof n->icon_key,"%s",asset_app_icon(SRC_IOS,n->app));
+        }
 	}
 	cJSON_Delete(a);
 }
@@ -531,8 +539,8 @@ static void wh_tick(void) {
 
 /* ======================= music ======================= */
 static pthread_mutex_t spectrum_m=PTHREAD_MUTEX_INITIALIZER;
-static struct{float target[28],smooth[28];uint32_t at;} spectra[3];
-static void spectrum_set(int source,const float *values,int n){if(source<0||source>2||n!=28)return;pthread_mutex_lock(&spectrum_m);for(int i=0;i<28;i++)spectra[source].target[i]=isfinite(values[i])?fmaxf(0,fminf(1,values[i])):0;spectra[source].at=now_ms();pthread_mutex_unlock(&spectrum_m);}
+static struct{float target[28],smooth[28];uint32_t at;} spectra[4];
+static void spectrum_set(int source,const float *values,int n){if(source<0||source>3||n!=28)return;pthread_mutex_lock(&spectrum_m);for(int i=0;i<28;i++)spectra[source].target[i]=isfinite(values[i])?fmaxf(0,fminf(1,values[i])):0;spectra[source].at=now_ms();pthread_mutex_unlock(&spectrum_m);}
 void music_spectrum(Src src,const float *bands,int n){spectrum_set(src==SRC_PC?1:2,bands,n);}
 static int16_t vis[MUSIC_VIS_SAMPLE_COUNT]; static bool vis_ok; static uint32_t req_id;
 static int nx_request(uint16_t cmd, const void *payload, uint32_t plen, MusicResponseWire *r) {
@@ -559,6 +567,7 @@ static void set_cover(const char *p) {
 	if (S.sec == SEC_DESK && S.tab[SEC_DESK] == 2) bg_for_screen();
 }
 static pthread_mutex_t music_lock=PTHREAD_MUTEX_INITIALIZER;
+static unsigned brick_caps;
 static MusicResponseWire music_latest;
 static int music_status=-1, music_pending;
 static void *music_worker(void *unused) { (void)unused;for(;;){
@@ -571,7 +580,7 @@ static void music_poll_apply(void) {
 	MusicResponseWire r;
 	pthread_mutex_lock(&music_lock); r=music_latest; int status=music_status; music_pending=0; pthread_mutex_unlock(&music_lock);
 	if (status != 0 || !r.snapshot.loaded) { if (S.mu.ok) { S.mu.ok = false; S.mu.state = 0; dirty(); } vis_ok = false; return; }
-	MusicSnapshotWire *s = &r.snapshot; MusicSnap *m = &S.mu;
+	MusicSnapshotWire *s = &r.snapshot; MusicSnap *m = &S.mu; brick_caps = s->capabilities;
 	bool ch = !m->ok || m->state != s->state || strcmp(m->title, s->title);
 	m->ok = true; m->state = s->state; m->pos = s->position_ms; m->dur = s->duration_ms; m->vol = (int)lroundf(s->volume * 100); m->at = now_ms();
 	snprintf(m->title, sizeof m->title, "%s", s->title[0] ? s->title : strrchr(s->current_file, '/') ? strrchr(s->current_file, '/') + 1 : s->current_file);
@@ -597,13 +606,30 @@ Canvas *music_cover_at(int size) {
 #undef src_key
 #undef size_key
 }
+/* iPhone audio never reaches the Brick, so its bars are a calm animation that
+ * follows play/pause only: a slow random walk per band with a soft beat. */
+static void iphone_bands(float *target){
+ static uint32_t seed=0x9e3779b9u,next;static float level[28];uint32_t n=now_ms();
+ if((int32_t)(n-next)>=0){next=n+90;
+  float beat=.55f+.45f*powf(fabsf(sinf((float)(n%60000)*3.14159265f/500.f)),6.f);
+  for(int i=0;i<28;i++){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;float r=(seed&1023)/1023.f;
+   float shape=1.f-.45f*(float)i/27.f;level[i]=level[i]*.5f+.5f*(.35f+.65f*r)*shape*(i<8?beat:.7f+.3f*beat);}
+ }
+ memcpy(target,level,sizeof level);
+}
 void music_bands(float *out,int n){
- int index=music_src<0||music_src>2?0:music_src;pthread_mutex_lock(&spectrum_m);
+ int index=music_src<0||music_src>3?0:music_src;
+ if(index==3){float t[28];bool playing=S.mu.ok&&S.mu.state==1;if(playing)iphone_bands(t);else memset(t,0,sizeof t);spectrum_set(3,t,28);}
+ pthread_mutex_lock(&spectrum_m);
  bool valid=S.mu.state==1&&(uint32_t)(now_ms()-spectra[index].at)<1500;
  float dt=S.dt>0?fminf(S.dt,.1f):.016f;
  for(int i=0;i<n;i++){int k=i*28/n;float target=valid?spectra[index].target[k]:0,old=spectra[index].smooth[k];float alpha=1-expf(-dt/(target>old?.035f:.18f));out[i]=spectra[index].smooth[k]=old+(target-old)*alpha;}
  pthread_mutex_unlock(&spectrum_m);
 }
+static bool remote_seek[4];
+static int source_for(Src src){return src==SRC_PC?1:src==SRC_AND?2:3;}
+void music_remote_seek(Src src,bool can){remote_seek[source_for(src)]=can;}
+static unsigned long long media_id(void){static unsigned command_id;return (unsigned long long)time(NULL)*1000000ull+(now_ms()%1000)*1000ull+(++command_id%1000);}
 void music_cmd(int cmd, int value) {
 	if(cmd==25&&music_src==0){value=S.mu.vol+value;if(value<0)value=0;if(value>100)value=100;cmd=24;}
 	if (music_src == 0) {
@@ -612,32 +638,94 @@ void music_cmd(int cmd, int value) {
 		else if (nx_request((uint16_t)cmd, NULL, 0, &r) != 0) { toast("Chưa có nhạc trên Brick · mở NXT Retro Music để phát"); return; }
 		music_poll(); return;
 	}
+	if(music_src==3){
+		int button=cmd==7?2:cmd==8?3:cmd==9?4:cmd==25?(value>0?5:6):-1;
+		if(!iphone_music_send(button))toast(iphone_music_ready()?"iPhone chưa nhận lệnh nhạc":"iPhone chưa sẵn sàng điều khiển nhạc");
+		return;
+	}
 	const char *op = cmd == 7 ? "toggle" : cmd == 8 ? "next" : cmd == 9 ? "prev" : "vol";
-	static unsigned command_id;unsigned long long id=(unsigned long long)time(NULL)*1000000ull+(now_ms()%1000)*1000ull+(++command_id%1000);int step=cmd==25?value:0,absolute=cmd==25?S.mu.vol+value:value;
+	unsigned long long id=media_id();int step=cmd==25?value:0,absolute=cmd==25?S.mu.vol+value:value;
 	char j[180]; snprintf(j, sizeof j, "{\"t\":\"media\",\"op\":\"%s\",\"v\":%d,\"step\":%d,\"id\":%llu}", op, absolute,step,id);
 	if (music_src == 1) { if (S.pc.link != 2) { toast("PC chưa kết nối"); return; } link_send(SRC_PC, j); }
-	else { Src s = S.ph[0].on ? SRC_AND : SRC_IOS; if (!S.ph[s].on) { toast("Điện thoại chưa kết nối"); return; } link_send(s, j); }
-	
+	else { if (!S.ph[SRC_AND].on) { toast("Android chưa kết nối"); return; } link_send(SRC_AND, j); }
 }
+/* Seek: Brick player and 1.9 Android/PC apps take a position; iPhone players
+ * take AMS "skip forward/backward" with a step chosen by the iPhone app. */
+bool music_can_seek(void){
+	switch(music_src){
+	case 0: return S.mu.ok&&(brick_caps&MUSIC_CAP_SEEK);
+	case 1: case 2: return S.mu.ok&&remote_seek[music_src];
+	case 3: return iphone_music_can(9)||iphone_music_can(10);
+	}
+	return false;
+}
+static int music_position(void){int p=S.mu.pos+(S.mu.state==1&&S.mu.at?(int)(now_ms()-S.mu.at):0);if(S.mu.dur>0&&p>S.mu.dur)p=S.mu.dur;return p<0?0:p;}
+void music_seek(int seconds){
+	if(!seconds)return;
+	if(music_src==3){
+		int button=seconds>0?9:10;
+		if(!iphone_music_can(button)){toast("Trình phát trên iPhone không hỗ trợ tua");return;}
+		if(!iphone_music_send(button))toast("iPhone chưa nhận lệnh tua");else toast(seconds>0?"Tua tới (bước do app iPhone quy định)":"Tua lùi (bước do app iPhone quy định)");
+		return;
+	}
+	if(!music_can_seek()){
+		if(music_src==1||music_src==2)toast(S.mu.ok?"Cập nhật app %s lên 1.9 để tua, hoặc trình phát chưa hỗ trợ":"Chưa có nhạc để tua",music_src==1?"PC":"Android");
+		else toast("Trình phát chưa hỗ trợ tua");
+		return;
+	}
+	int target=music_position()+seconds*1000;if(target<0)target=0;if(S.mu.dur>0&&target>S.mu.dur-1000)target=S.mu.dur-1000;if(target<0)target=0;
+	if(music_src==0){MusicResponseWire r;MusicIntRequest v={target};if(nx_request(MUSIC_CMD_SEEK,&v,sizeof v,&r)!=0){toast("Không tua được trên NXT Retro Music");return;}}
+	else{
+		char j[200];snprintf(j,sizeof j,"{\"t\":\"media\",\"op\":\"seek\",\"v\":%d,\"step\":%d,\"id\":%llu}",target,seconds*1000,media_id());
+		Src to=music_src==1?SRC_PC:SRC_AND;if(to==SRC_PC?S.pc.link!=2:!S.ph[SRC_AND].on){toast("%s chưa kết nối",music_src==1?"PC":"Android");return;}
+		link_send(to,j);
+	}
+	S.mu.pos=target;S.mu.at=now_ms();
+	toast(seconds>0?"Tua tới %d giây":"Tua lùi %d giây",seconds>0?seconds:-seconds);
+	if(!session_hidden())dirty();
+}
+static MusicSnap remote_music[4];
+static char cover_keys[4][72];
 static char remote_cover[72];
-bool music_asset_is_cover(const char *key){return key&&remote_cover[0]&&!strcmp(key,remote_cover);}
+void music_select(int source){
+	if(source<0||source>3)return;
+	cv_free(S.mu.cover);memset(&S.mu,0,sizeof S.mu);music_cover_reset();music_src=source;
+	snprintf(remote_cover,sizeof remote_cover,"%s",cover_keys[source]);
+	if(source){S.mu=remote_music[source];S.mu.cover=NULL;S.mu.cover_path[0]=0;if(remote_cover[0])music_asset_ready(remote_cover);}
+	else music_poll();
+	if(!session_hidden())dirty();
+}
+void music_offline(Src src){
+	int source=source_for(src);
+	memset(&remote_music[source],0,sizeof remote_music[source]);cover_keys[source][0]=0;remote_seek[source]=false;
+	if(music_src==source)music_select(source);
+}
+bool music_asset_is_cover(const char *key){if(!key||!*key)return false;if(remote_cover[0]&&!strcmp(key,remote_cover))return true;for(int i=1;i<4;i++)if(cover_keys[i][0]&&!strcmp(key,cover_keys[i]))return true;return false;}
 void music_remote_art(Src src,const char *id) {
-    extern int music_src; if(music_src!=(src==SRC_PC?1:2))return;
-    char key[72];asset_key(src,id,key,sizeof key);
-    if(strcmp(remote_cover,key)) { snprintf(remote_cover,sizeof remote_cover,"%s",key); cv_free(S.mu.cover); S.mu.cover=NULL;S.mu.cover_path[0]=0;music_cover_reset(); }
-    music_asset_ready(key);
+	int source=source_for(src);
+	char key[72];asset_key(src,id,key,sizeof key);if(!key[0])return;snprintf(cover_keys[source],72,"%s",key);
+	if(music_src!=source)return;
+	if(strcmp(remote_cover,key)) { snprintf(remote_cover,sizeof remote_cover,"%s",key); cv_free(S.mu.cover); S.mu.cover=NULL;S.mu.cover_path[0]=0;music_cover_reset(); }
+	music_asset_ready(key);
 }
 void music_asset_ready(const char *key) {
-    if(session_hidden()||!key||!key[0]||strcmp(key,remote_cover)||music_src==0||(music_src==1&&key[0]!='2')||(music_src==2&&key[0]=='2'))return;
-    Canvas *im=asset_image(key);if(!im||!strcmp(key,S.mu.cover_path))return;
-    Canvas *copy=cv_dup(im);if(!copy)return;
-    cv_free(S.mu.cover);S.mu.cover=copy;snprintf(S.mu.cover_path,sizeof S.mu.cover_path,"%s",key);music_cover_reset();
-    if(!session_hidden()&&S.sec==SEC_DESK&&S.tab[SEC_DESK]==2){bg_cache_purge("music:");bg_for_screen();dirty();}
+	if(session_hidden()||!key||!key[0]||strcmp(key,remote_cover)||music_src==0)return;
+	char want=music_src==1?'0'+SRC_PC:music_src==2?'0'+SRC_AND:'0'+SRC_IOS;if(key[0]!=want)return;
+	Canvas *im=asset_image(key);if(!im||!strcmp(key,S.mu.cover_path))return;
+	Canvas *copy=cv_dup(im);if(!copy)return;
+	cv_free(S.mu.cover);S.mu.cover=copy;snprintf(S.mu.cover_path,sizeof S.mu.cover_path,"%s",key);music_cover_reset();
+	if(!session_hidden()&&S.sec==SEC_DESK&&S.tab[SEC_DESK]==2){bg_cache_purge("music:");bg_for_screen();dirty();}
 }
 void music_remote(Src from, const char *title, const char *artist, const char *album, int state, int pos, int dur, int vol) {
-	int want = from == SRC_PC ? 1 : 2; if (music_src != want) return;
-	MusicSnap *m = &S.mu; bool changed=strcmp(m->title,title?title:"")||m->state!=state||(vol>=0&&m->vol!=vol); m->ok = title && *title; snprintf(m->title, sizeof m->title, "%s", title ? title : ""); snprintf(m->artist, sizeof m->artist, "%s", artist ? artist : ""); snprintf(m->album, sizeof m->album, "%s", album ? album : "");
-	m->state = state; m->pos = pos; m->dur = dur; if (vol >= 0) m->vol = vol; m->at = now_ms(); if(changed && !session_hidden()) dirty();
+	int want=source_for(from);
+	MusicSnap *m=&remote_music[want]; bool changed=strcmp(m->title,title?title:"")||strcmp(m->artist,artist?artist:"")||strcmp(m->album,album?album:"")||m->state!=state||(vol>=0&&m->vol!=vol);
+	m->ok = title && *title; snprintf(m->title, sizeof m->title, "%s", title ? title : ""); snprintf(m->artist, sizeof m->artist, "%s", artist ? artist : ""); snprintf(m->album, sizeof m->album, "%s", album ? album : "");
+	m->state = state; m->pos = pos; m->dur = dur; if (vol >= 0) m->vol = vol; m->at = now_ms();
+	if(music_src==want){
+		Canvas *cover=S.mu.cover;char cover_path[sizeof S.mu.cover_path];snprintf(cover_path,sizeof cover_path,"%s",S.mu.cover_path);
+		S.mu=*m;S.mu.cover=cover;snprintf(S.mu.cover_path,sizeof S.mu.cover_path,"%s",cover_path);
+		if(changed && !session_hidden())dirty();
+	}
 }
 
 /* ======================= tick ======================= */
@@ -645,7 +733,8 @@ void data_tick(void) {
 	perf_tick();
 	uint32_t n = now_ms();
     extern void bt_ancs_poll(void),osd_tick(void);bt_ancs_poll();osd_tick();
-    if(session_hidden()){if(S.call.active&&n-S.call.t0>45000)call_end(2);focus_tick();return;}
+    if(session_hidden()){if(S.call.active&&S.call.via!=VIA_ANCS&&n-S.call.t0>45000)call_end(2);focus_tick();return;}
+    music_key_tick();
     for(int i=0;i<S.nN;i++)if(S.notifs[i].reply_pending&&n-S.notifs[i].reply_at>8000){S.notifs[i].reply_pending=false;S.notifs[i].replied[0]=0;toast("Chưa nhận được xác nhận trả lời · kiểm tra điện thoại");dirty();}
 	if (wx_changed) { wx_changed = 0; bg_for_screen(); dirty(); }
 	if (wxp_changed) { wxp_changed = 0; bg_for_screen(); }
@@ -654,7 +743,7 @@ void data_tick(void) {
 	if (!S.wx[ST.city].ok) { static uint32_t retry; if (n - retry > 20000) { retry = n; weather_request(ST.city); } }
 	static uint32_t mp; if (n - mp > 500) { mp = n; music_poll(); }
 	wh_tick();
-	if (S.call.active && n - S.call.t0 > 45000) call_end(2);
+	if (S.call.active && S.call.via!=VIA_ANCS && n - S.call.t0 > 45000) call_end(2);
 	focus_tick();
 }
 

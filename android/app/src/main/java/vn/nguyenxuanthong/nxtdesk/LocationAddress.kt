@@ -22,7 +22,7 @@ object LocationAddress {
             try {
                 val url="https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=vi&lat=${l.latitude}&lon=${l.longitude}"
                 val h=URL(url).openConnection() as java.net.HttpURLConnection
-                h.connectTimeout=4500;h.readTimeout=4500;h.setRequestProperty("User-Agent","NXT-Retro-Desk/1.6 (github.com/SpringThong)")
+                h.connectTimeout=4500;h.readTimeout=4500;h.setRequestProperty("User-Agent","NXT-Retro-Desk/1.9 (github.com/SpringThong)")
                 try {if(h.responseCode==200){
                     val text=h.inputStream.use{input->val out=java.io.ByteArrayOutputStream();val block=ByteArray(4096);while(out.size()<=131072){val count=input.read(block,0,minOf(block.size,131073-out.size()));if(count<0)break;out.write(block,0,count)};out.toByteArray()}
                     if(text.size<=131072){val j=JSONObject(String(text,Charsets.UTF_8)).optJSONObject("address")

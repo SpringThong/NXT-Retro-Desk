@@ -195,8 +195,8 @@ public sealed class Link : IDisposable
 
     readonly SemaphoreSlim controlGate=new(1,1);readonly Dictionary<long,JsonObject> mediaDone=new();
     async Task ControlMedia(string op,int value,int step=0,long id=0){await controlGate.WaitAsync();try{if(id!=0&&mediaDone.TryGetValue(id,out var old)){await Send(old);return;}
-        bool ok;if(op=="vol"){AudioControl.SetVolume(step!=0?AudioControl.State().vol+step:value);ok=true;}else ok=await media.ControlAsync(op);
-        var ack=new JsonObject{["t"]="media_ack",["id"]=id,["op"]=op,["ok"]=ok,["error"]=ok?"":"Đã gửi phím media · chờ trình phát xác nhận"};if(id!=0){mediaDone[id]=ack;while(mediaDone.Count>64)mediaDone.Remove(mediaDone.Keys.First());}await Send(ack);
+        bool ok;if(op=="vol"){AudioControl.SetVolume(step!=0?AudioControl.State().vol+step:value);ok=true;}else if(op=="seek")ok=await media.SeekAsync(value);else ok=await media.ControlAsync(op);
+        var ack=new JsonObject{["t"]="media_ack",["id"]=id,["op"]=op,["ok"]=ok,["error"]=ok?"":op=="seek"?"Trình phát này không cho tua":"Đã gửi phím media · chờ trình phát xác nhận"};if(id!=0){mediaDone[id]=ack;while(mediaDone.Count>64)mediaDone.Remove(mediaDone.Keys.First());}await Send(ack);
         await Task.Delay(100);var state=await media.SnapshotAsync();if(state!=null)await Send(state);
     }catch(Exception e){await Send(new JsonObject{["t"]="media_ack",["op"]=op,["id"]=id,["ok"]=false,["error"]=e.Message});}finally{controlGate.Release();}}
     public void Dispose() { stop.Cancel(); tcp?.Dispose(); spectrum.Dispose();sensors.Dispose(); notifs.Dispose(); }

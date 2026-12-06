@@ -14,6 +14,44 @@
 static struct { char key[72]; Canvas *im; uint32_t used; } cache[CACHE_N];
 static struct { Src src; char app[64], key[72]; } apps[64];
 static int appn;
+/* Colourful App Store artwork for common apps (see licenses/app-artwork.txt).
+ * Used for every source, so Android, PC and iPhone notifications look alike. */
+static const struct { const char *key, *names; } logos[] = {
+    {"ios-579523206", "zalo|zalo pc|com.zing.zalo|vn.com.vng.zingalo"},
+    {"ios-454638411", "messenger|facebook messenger|com.facebook.orca|com.facebook.messenger"},
+    {"ios-284882215", "facebook|com.facebook.katana|com.facebook.facebook"},
+    {"ios-310633997", "whatsapp|com.whatsapp|net.whatsapp.whatsapp"},
+    {"ios-686449807", "telegram|telegram desktop|org.telegram.messenger|ph.telegra.telegraph"},
+    {"ios-422689480", "gmail|com.google.android.gm|com.google.gmail"},
+    {"ios-951937596", "outlook|microsoft outlook|outlook (new)|com.microsoft.office.outlook"},
+    {"ios-389801252", "instagram|com.instagram.android|com.burbn.instagram"},
+    {"ios-544007664", "youtube|com.google.android.youtube|com.google.ios.youtube"},
+    {"ios-324684580", "spotify|com.spotify.music|com.spotify.client"},
+    {"ios-1146560473", "tin nhắn|messages|sms|google messages|com.google.android.apps.messaging|com.samsung.android.messaging|com.apple.mobilesms"},
+    {"ios-1110145091", "facetime|com.apple.facetime"},
+    {"ios-1108187098", "mail|thư|Thư|com.apple.mobilemail"},
+    {"ios-1146562108", "điện thoại|Điện thoại|phone|cuộc gọi|com.android.dialer|com.google.android.dialer|com.samsung.android.dialer|com.apple.mobilephone"},
+};
+#define LOGO_N (sizeof logos / sizeof logos[0])
+static Canvas *logo_im[LOGO_N];
+static void lower_ascii(char *s) { for (; *s; s++) if (*s >= 'A' && *s <= 'Z') *s += 32; }
+const char *asset_bundled_icon(const char *app) {
+    if (!app || !*app) return NULL;
+    char want[96]; snprintf(want, sizeof want, "%s", app); lower_ascii(want);
+    for (size_t i = 0; i < LOGO_N; i++) {
+        const char *p = logos[i].names;
+        while (*p) { const char *e = strchr(p, '|'); size_t n = e ? (size_t)(e - p) : strlen(p);
+            if (strlen(want) == n && !strncmp(want, p, n)) return logos[i].key;
+            if (!e) break; p = e + 1; }
+    }
+    return NULL;
+}
+/* App logo for a notification: bundled artwork first, then the device's icon. */
+Canvas *asset_notif_icon(const char *app, const char *icon_key) {
+    const char *k = asset_bundled_icon(app);
+    Canvas *im = k ? asset_image(k) : NULL;
+    return im ? im : asset_image(icon_key);
+}
 typedef struct Job { char key[72], kind[12]; char *data; struct Job *next; } Job;
 static Job *head, *tail; static int qn;
 static pthread_mutex_t queue_lock=PTHREAD_MUTEX_INITIALIZER;
@@ -23,6 +61,10 @@ void asset_key(Src src,const char *id,char *out,size_t n) { if(!valid_id(id)) {i
 static void asset_request(const char *key);
 Canvas *asset_image(const char *key) {
     if(!key || !*key) return NULL;
+    if(!strncmp(key,"ios-",4)){
+        for(size_t i=0;i<LOGO_N;i++)if(!strcmp(logos[i].key,key))return logo_im[i];
+        return NULL;
+    }
     for(int i=0;i<CACHE_N;i++) if(cache[i].im && !strcmp(cache[i].key,key)) {cache[i].used=now_ms(); return cache[i].im;}
     asset_request(key);return NULL;
 }
@@ -32,7 +74,9 @@ void asset_map_app(Src src,Src origin,const char *app,const char *id) {
     if(i==appn){if(appn<64)appn++;else i=0;}
     apps[i].src=src;snprintf(apps[i].app,sizeof apps[i].app,"%s",app);snprintf(apps[i].key,sizeof apps[i].key,"%s",key);
 }
-const char *asset_app_icon(Src src,const char *app) { for(int i=0;i<appn;i++)if(apps[i].src==src&&!strcmp(apps[i].app,app))return apps[i].key;return ""; }
+const char *asset_app_icon(Src src,const char *app) {
+    const char *bundled=asset_bundled_icon(app); if(bundled)return bundled;
+    for(int i=0;i<appn;i++)if(apps[i].src==src&&!strcmp(apps[i].app,app))return apps[i].key;return ""; }
 static void *asset_worker(void *unused) {
     (void)unused;
     for(;;) {
@@ -74,7 +118,9 @@ void asset_receive(Src src,const char *id,const char *kind,const char *data) {
     Job *j=calloc(1,sizeof *j);if(j){j->data=strdup(data);if(j->data){snprintf(j->key,72,"%s",key);snprintf(j->kind,12,"%s",kind);if(tail)tail->next=j;else head=j;tail=j;qn++;pthread_cond_signal(&wake);}else free(j);}
     pthread_mutex_unlock(&queue_lock);
 }
-void asset_start(void) {char p[600];snprintf(p,sizeof p,"%s/media_assets",S.data);mkdir(p,0700);
+void asset_start(void) {char p[600];
+    for(size_t i=0;i<LOGO_N;i++){snprintf(p,sizeof p,"%s/ios-apps/%s.png",S.res,logos[i].key+4);logo_im[i]=img_load(p,96);}
+    snprintf(p,sizeof p,"%s/media_assets",S.data);mkdir(p,0700);
     for(int i=0;i<S.nN&&qn<24;i++){const char *key=S.notifs[i].icon_key;if(strlen(key)!=66)continue;bool duplicate=false;for(Job *j=head;j;j=j->next)if(!strcmp(j->key,key))duplicate=true;if(duplicate)continue;Job *j=calloc(1,sizeof *j);if(!j)break;snprintf(j->key,72,"%s",key);snprintf(j->kind,12,"icon");if(tail)tail->next=j;else head=j;tail=j;qn++;}
     pthread_t th;if(!pthread_create(&th,NULL,asset_worker,NULL))pthread_detach(th);}
 

@@ -1,13 +1,13 @@
-# NXT Retro Desk 1.6 Public — Cài đặt và sử dụng
+# NXT Retro Desk 1.9 Public — Cài đặt và sử dụng
 
-Tác giả: **Nguyễn Xuân Thông (Spring Thông)**. Dành cho TrimUI Brick / Brick Pro, hai gói NX Redux và Stock; bộ nhận Windows x64 và Android 8 trở lên. Điện thoại và máy tính kết nối qua Wi-Fi. iPhone đang tạm ngưng trong bản này.
+Tác giả: **Nguyễn Xuân Thông (Spring Thông)**. Dành cho TrimUI Brick / Brick Pro, hai gói NX Redux và Stock; bộ nhận Windows x64 và Android 8 trở lên. Android và máy tính kết nối qua Wi-Fi; iPhone kết nối qua Bluetooth LE (mục 2b).
 
 ## 1. Chọn và cài đúng gói
 
 | Máy game đang dùng ROM | File chỉ cài trên Brick | Gói trọn bộ có EXE và APK |
 |---|---|---|
-| NX Redux | `NXT_Retro_Desk_v1.6_NXRedux.zip` | `NXT_Retro_Desk_v1.6_Full_NXRedux.zip` |
-| Stock gốc TrimUI | `NXT_Retro_Desk_v1.6_Stock.zip` | `NXT_Retro_Desk_v1.6_Full_Stock.zip` |
+| NX Redux | `NXT_Retro_Desk_v1.9_NXRedux.zip` | `NXT_Retro_Desk_v1.9_Full_NXRedux.zip` |
+| Stock gốc TrimUI | `NXT_Retro_Desk_v1.9_Stock.zip` | `NXT_Retro_Desk_v1.9_Full_Stock.zip` |
 
 1. Trên Brick đang có Desk cũ: mở app, nhấn B → **Tắt hẳn**. Nếu không chắc app đã tắt, khởi động lại Brick trước khi chép.
 2. Tắt máy, tháo thẻ nhớ và cắm vào PC. Giải nén **nội dung ZIP vào gốc thẻ**, chấp nhận gộp thư mục và chép đè khi được hỏi. Không xóa thư mục Desk hoặc dữ liệu cũ.
@@ -19,20 +19,36 @@ Tải chính thức: https://github.com/SpringThong/NXT-Retro-Desk/releases/late
 
 ## 2. Ghép đôi Android
 
-1. Cài `NXT_Desk_Android_v1.6.apk` lên điện thoại. Nếu được hỏi, cho phép ứng dụng trình duyệt/quản lý file cài APK. APK này giữ cùng chứng chỉ với bộ 1.5 Test vừa phát hành nên có thể cài đè bộ đó.
+1. Cài `NXT_Desk_Android_v1.9.apk` lên điện thoại. Nếu được hỏi, cho phép ứng dụng trình duyệt/quản lý file cài APK. APK giữ cùng chứng chỉ với các bản trước nên cài đè được.
 2. Cho Brick và Android dùng **cùng một mạng Wi-Fi**. Tránh Wi-Fi khách có chặn các thiết bị nhìn thấy nhau.
-3. Trên Brick nhấn **MENU → Ghép đôi điện thoại / PC**; ghi lại IP và mã 6 số.
+3. Trên Brick nhấn **MENU → Kết nối thiết bị → Android**; ghi lại IP và mã 6 số.
 4. Trên Android mở **NXT Desk**; bấm tên Brick tìm thấy hoặc nhập IP, nhập mã 6 số → **Ghép đôi**.
 5. Cấp ba nhóm quyền trong app: **Đọc thông báo**; **Cuộc gọi/danh bạ/SMS/lịch/vị trí** theo tính năng muốn dùng; và **Không tối ưu pin**. Android mới có thể hỏi thêm quyền hiện thông báo của chính NXT Desk.
 6. Với OnePlus/OxygenOS: cho phép NXT Desk hoạt động nền trong phần quản lý pin của điện thoại. Giữ thông báo dịch vụ kết nối của NXT Desk để Android không dừng app.
 
-Thông báo chỉ chuyển được nội dung mà ứng dụng nguồn và Android cho phép đọc. Nếu điện thoại đang ẩn tên/nội dung vì quyền riêng tư, Brick cũng không thể tự lấy lại. Bản 1.6 ưu tiên tên từ Person/CallStyle và các trường chi tiết của thông báo Messenger, cập nhật lại banner khi tên đến muộn.
+Thông báo chỉ chuyển được nội dung mà ứng dụng nguồn và Android cho phép đọc. Nếu điện thoại đang ẩn tên/nội dung vì quyền riêng tư, Brick cũng không thể tự lấy lại. Từ bản 1.6, Desk ưu tiên tên từ Person/CallStyle và các trường chi tiết của thông báo Messenger, cập nhật lại banner khi tên đến muộn.
+
+## 2b. Ghép iPhone (Bluetooth LE)
+
+iPhone gửi thông báo, cuộc gọi và điều khiển nhạc cho Brick qua **Bluetooth LE** (dịch vụ ANCS/AMS của iOS), không cần app trên iPhone sau khi ghép. iPad cũng dùng cách này.
+
+Vì sao cần app nRF Connect cho lần đầu: iOS không hiện phụ kiện chỉ có BLE trong Cài đặt › Bluetooth. Nếu ghép qua tên Brick hiện trong Cài đặt (Bluetooth thường/Classic), iOS chỉ gửi danh sách thông báo cũ, không gửi tin mới và không cho điều khiển nhạc. Vì vậy Desk ghép iPhone qua BLE bằng app **nRF Connect for Mobile** (Nordic, miễn phí trên App Store), chỉ một lần.
+
+1. Cài nRF Connect trên iPhone. Nếu trước đây đã ghép Brick: iPhone › Cài đặt › Bluetooth › (i) cạnh mọi tên Brick / TrimUI / NXT › **Quên thiết bị này**.
+2. Brick: **MENU → Kết nối thiết bị → iPhone → A Ghép iPhone**. Trong tối đa 3 phút, Brick tạm tắt Bluetooth thường (tay cầm/tai nghe Bluetooth ngắt tạm thời).
+3. iPhone: mở nRF Connect › **SCAN** › chọn **NXT Desk** › **CONNECT**.
+4. Brick tự xin ghép: hai máy hiện cùng một mã → A trên Brick, **Ghép đôi** trên iPhone. Nếu iPhone hỏi chia sẻ thông báo → **Cho phép**.
+5. Ghép xong, Brick bật lại Bluetooth thường ngay. Có thể thoát nRF Connect. Từ đó iPhone tự nối lại qua BLE khi ở gần và mở khóa, song song với tay cầm/tai nghe.
+
+Trong **Kết nối thiết bị → iPhone**: Y tắt/bật nhận iPhone, X quên iPhone, A ghép lại. Nếu iPhone lỡ nối qua Bluetooth thường, Desk báo màu vàng và hướng dẫn ghép lại; Desk không gửi các yêu cầu khiến iPhone treo rồi rớt.
+
+Trả lời tin nhắn và từ chối cuộc gọi từ Brick chỉ có khi iOS cho phép; với hầu hết thông báo iPhone, Brick chỉ hiển thị.
 
 ## 3. Ghép đôi Windows
 
-1. Chạy `NXT_Desk_PC_v1.6.exe` trên Windows x64 bằng quyền quản trị, chấp nhận hộp thoại Windows nếu bạn tin file tải từ repo chính thức.
+1. Chạy `NXT_Desk_PC_v1.9.exe` trên Windows x64 bằng quyền quản trị, chấp nhận hộp thoại Windows nếu bạn tin file tải từ repo chính thức.
 2. Cho PC và Brick dùng cùng LAN: PC có thể nối Ethernet, Brick dùng Wi-Fi từ cùng router.
-3. Mở biểu tượng NXT Desk ở khay hệ thống → **Ghép đôi với Brick**. Chọn Brick hoặc nhập IP, nhập mã 6 số trên Brick → **Ghép đôi**.
+3. Trên Brick: **MENU → Kết nối thiết bị → PC** để xem mã. Mở biểu tượng NXT Desk ở khay hệ thống → **Ghép đôi với Brick**. Chọn Brick hoặc nhập IP, nhập mã 6 số → **Ghép đôi**.
 4. Cho phép NXT Desk qua Windows Firewall ở mạng riêng nếu Windows hỏi. Dịch vụ dùng TCP 47800 và UDP 47801 để tìm máy; có thể nhập IP khi broadcast bị chặn.
 5. Khay hệ thống có mục **CPU / FPS game và biểu đồ**. Có thể bật chạy cùng Windows và gửi thông báo PC sang Brick.
 
@@ -45,7 +61,7 @@ Không cần cài .NET riêng vì EXE đã kèm runtime. Cài CPU/FPS tùy chọ
 | D-pad | Di chuyển, chọn hàng; xem gợi ý dưới màn hình |
 | A | Chọn / xác nhận |
 | B | Quay lại; từ Home mở lựa chọn chạy nền hoặc tắt hẳn |
-| MENU | Bảng nhanh; có mục ghép đôi |
+| MENU | Bảng nhanh; có mục Kết nối thiết bị (Android · iPhone · PC) |
 | X ở Home | Cài đặt |
 | L1 / R1 | Chuyển tab trong một mục |
 | HOME bên hông | Thuộc hệ thống của ROM; không được đổi thành nút B |
@@ -54,7 +70,9 @@ Trong **Thông báo**: ↑↓ chọn tin, A trả lời nhanh nếu app nguồn 
 
 ## 5. Nhạc, thời tiết, hình nền và Desk
 
-- **Desk → Nghe nhạc**: A phát/dừng, ←→ chuyển bài, ↑↓ âm lượng, X đổi nguồn Brick/PC/điện thoại. Trên Android hãy mở Spotify và phát một bài trước để có phiên media hoạt động.
+- **Desk → Nghe nhạc**: A phát/dừng, bấm ←→ chuyển bài, **giữ ←→ tua lùi/tới** (10 giây mỗi bước), ↑↓ âm lượng, X đổi nguồn Brick / PC / Android / iPhone. Trên Android hãy mở Spotify và phát một bài trước để có phiên media hoạt động.
+- Tua trên Android và PC cần app NXT Desk 1.9 và trình phát cho phép tua. Với iPhone, mỗi lần tua theo bước do app nhạc trên iPhone quy định (thường 15 giây) và chỉ có ở app hỗ trợ (podcast, một số app nhạc).
+- iPhone không gửi ảnh bìa qua Bluetooth: Brick tìm ảnh bìa theo tên bài và ca sĩ trên iTunes (cần Wi-Fi; Brick gửi tên bài/ca sĩ tới Apple để tìm). Âm thanh phát trên iPhone, không đi qua Brick, nên phổ của nguồn iPhone là **phổ minh họa** theo trạng thái phát.
 - Muốn phổ âm thanh thật trên Android, bấm **Bật phổ thật từ âm thanh phát** trong APK và cấp quyền app yêu cầu. App dùng luồng âm thanh phát, không dùng tiếng thu từ micro để giả lập phổ.
 - **Desk → Thời tiết**: dùng GPS từ Android khi đã cấp vị trí chính xác; tên khu vực dựa trên dịch vụ định vị. Không có GPS thì dữ liệu thành phố/IP chỉ là vị trí gần đúng. Ảnh nền chọn theo thời tiết và ngày/đêm khi có dữ liệu.
 - **Cài đặt → Hình nền và nền mờ**: chọn ảnh sẵn, ảnh trong `Desk/Wallpapers` hoặc ảnh online theo chủ đề; có tùy chọn tự đổi theo thời gian/thời tiết.
@@ -87,7 +105,7 @@ NX Redux dùng OSD của hệ thống khi ROM có dịch vụ tương ứng. Sto
 4. Desk thoát, giải nén sang thư mục tạm, kiểm tra gói rồi thay app và mở lại. Cấu hình/ghép đôi/lịch sử nằm ngoài thư mục app. Bản trước được giữ trong thư mục sao lưu ẩn cạnh thư mục app.
 5. Gói lỗi, sai checksum, sai ROM, đường dẫn không an toàn hoặc thiếu thành phần sẽ bị từ chối. App hiện tại được giữ nguyên khi cài thất bại.
 
-OTA này cập nhật **app Brick**, không cập nhật ROM. EXE/APK có nút mở GitHub Releases để tải/cài bản mới; cần nâng bộ nhận tương ứng nếu ghi chú phiên bản yêu cầu. Từ 1.5 Test lên 1.6 cần chép gói này một lần vì 1.5 chưa có bộ cài OTA.
+OTA này cập nhật **app Brick**, không cập nhật ROM. EXE/APK có nút mở GitHub Releases để tải/cài bản mới. Từ 1.6 lên 1.9 cập nhật bằng OTA; nên cài thêm EXE/APK 1.9 để dùng tua nhạc. Bản 1.5 Test cần chép gói 1.9 một lần vì chưa có bộ cài OTA.
 
 ## 9. Thông số PC và FPS
 

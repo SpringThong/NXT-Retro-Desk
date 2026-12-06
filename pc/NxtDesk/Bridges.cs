@@ -43,6 +43,7 @@ sealed class MediaBridge
             {
                 ["t"] = "media",["media_seq"]=seq, ["art"] = artId, ["title"] = p.Title, ["artist"] = p.Artist, ["album"] = p.AlbumTitle,
                 ["state"] = Playing ? 1 : 2, ["pos"] = (long)Math.Max(0, pos.TotalMilliseconds), ["dur"] = (long)(tl.EndTime - tl.StartTime).TotalMilliseconds, ["vol"] = AudioControl.State().vol,
+                ["seek"] = info.Controls.IsPlaybackPositionEnabled,
             };
         }
         catch { return null; }
@@ -58,6 +59,20 @@ sealed class MediaBridge
         catch { }
         byte vk = op == "next" ? (byte)0xB0 : op == "prev" ? (byte)0xB1 : (byte)0xB3;   /* media keys as a fallback */
         keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero);return false; /* key delivered; playback is confirmed by the next snapshot */
+    }
+    /* 1.9: seek to an absolute position (ms from the start of the track). */
+    public async Task<bool> SeekAsync(long targetMs)
+    {
+        pinnedUntil=Environment.TickCount64+4000;
+        try
+        {
+            var s = await Session(); if (s == null || !s.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled) return false;
+            var tl = s.GetTimelineProperties();
+            var target = tl.StartTime + TimeSpan.FromMilliseconds(Math.Max(0, targetMs));
+            if (tl.EndTime > tl.StartTime && target > tl.EndTime) target = tl.EndTime;
+            return await s.TryChangePlaybackPositionAsync(target.Ticks);
+        }
+        catch { return false; }
     }
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 }

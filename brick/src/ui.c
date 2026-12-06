@@ -146,7 +146,7 @@ float hint_item(float x, float y, const char *k, const char *label) {
 /* ---------- misc helpers ---------- */
 const char *src_os(Src s) { return s == SRC_AND ? "Android" : s == SRC_IOS ? "iPhone" : "PC"; }
 const char *src_name(Src s) { return s == SRC_PC ? (S.pc.name[0] ? S.pc.name : "PC") : S.ph[s].name[0] ? S.ph[s].name : src_os(s); }
-const char *src_via_name(Src src,LinkPath via){return src==SRC_IOS?(via==VIA_ANCS?"iPhone · Bluetooth ANCS":"iPhone · Phone Link"):src_name(src);}
+const char *src_via_name(Src src,LinkPath via){return src==SRC_IOS?(via==VIA_ANCS?"iPhone":"iPhone · Phone Link"):src_name(src);}
 uint32_t app_color(const char *a) {
 	static const struct { const char *n; uint32_t c; } M[] = {{"Zalo", 0xff2f80ed}, {"Messenger", 0xffd9508f}, {"SMS", 0xff2fa86a}, {"Tin nhắn", 0xff2fb457}, {"Shopee", 0xffee4d2d}, {"Discord", 0xff6b74f5}, {"Steam", 0xff2a475e}, {"Windows Update", 0xff2b7bd6}, {"Outlook", 0xff1f6fd0}, {"Điện thoại", 0xff2fa86a}, {"Cuộc gọi Discord", 0xff6b74f5}, {"Gmail", 0xffd9533d}, {"Facebook", 0xff1877f2}, {"Telegram", 0xff229ed9}};
 	for (unsigned i = 0; i < sizeof M / sizeof *M; i++) if (!strcmp(M[i].n, a)) return M[i].c;
@@ -249,7 +249,7 @@ void draw_floor_lines(void) {
 
 static const char *SEC_NAME[] = {"NXT Retro Desk", "PC", "Thông báo", "Desk"};
 static const char *SEC_ICON[] = {"gear", "pc", "bell", "clock"};
-static const char *TABS[4][7] = {{0}, {"Tổng quan", "Chi tiết", "Điều khiển"}, {"Tất cả", "Android", "PC"}, {"Đồng hồ", "Thời tiết", "Nghe nhạc", "Tập trung", "Thư viện ảnh"}};
+static const char *TABS[4][7] = {{0}, {"Tổng quan", "Chi tiết", "Điều khiển"}, {"Tất cả", "Android", "iPhone", "PC"}, {"Đồng hồ", "Thời tiết", "Nghe nhạc", "Tập trung", "Thư viện ảnh"}};
 int tab_count(Sec s) { int n = 0; while (n < 6 && TABS[s][n]) n++; return n; }
 
 void draw_status(void) {
@@ -276,12 +276,14 @@ void draw_status(void) {
 	rx -= U(.5f) + U(3.6f); float by = h / 2 - U(.9f);
 	g_rrect_stroke(c, rx, by, U(3.6f), U(1.8f), U(.5f), U(.25f), t->ink); g_rrect(c, rx + U(.5f), by + U(.5f), (U(3.6f) - U(1)) * bat / 100.f, U(.8f), U(.2f), t->ink);
 	rx -= U(1.6f);
-	const char *dv[2] = {"Android", "PC"}; int on[2] = {S.ph[0].on, S.pc.link};
-	for (int i = 0; i < 2; i++) {
-		float tw = text_w(st, dv[i]); rx -= tw; bool ok = i == 1 ? on[i] == 2 : on[i], wait = i == 1 && on[i] == 1;
-		uint32_t col = wait ? t->warn : ok ? t->ink : with_a(t->ink, .45f);
+	/* Always list the three device kinds; "iOS" covers iPhone and iPad.
+	 * Coloured dot = connected, plain dark dot = not connected, amber = needs attention. */
+	const char *dv[3] = {"Android", "PC", "iOS"}; int on[3] = {S.ph[0].on, S.pc.link, S.ph[SRC_IOS].on};
+	for (int i = 0; i < 3; i++) {
+		float tw = text_w(st, dv[i]); rx -= tw; bool ok = i == 1 ? on[i] == 2 : on[i], wait = (i == 1 && on[i] == 1) || (i == 2 && bt_ancs_link() == 2);
+		uint32_t col = wait ? t->warn : ok ? t->ink : with_a(t->ink, .5f);
 		txt(st, rx, y, 0, col, dv[i]); rx -= U(1.5f);
-		g_circle(c, rx + U(.5f), h / 2, U(.5f), ok ? t->ac : col); rx -= U(1.6f);
+		g_circle(c, rx + U(.5f), h / 2, U(.5f), wait ? t->warn : ok ? t->ac : with_a(t->ink, .7f)); rx -= U(1.6f);
 	}
 	if (S.dnd) { rx -= U(2.6f); icon("dnd", rx, h / 2 - U(1.3f), U(2.6f), t->ink); rx -= U(1.2f); }
 	if (S.held) { snprintf(buf, sizeof buf, "%d", S.held); rx -= text_w(st, buf); txt(st, rx, y, 0, t->ink, buf); rx -= U(3.2f); icon("bell", rx, h / 2 - U(1.3f), U(2.6f), t->ink); rx -= U(1.6f); }

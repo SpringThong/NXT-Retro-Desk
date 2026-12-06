@@ -52,7 +52,7 @@ void scr_home(void) {
 	}
 	/* .hc — three cards */
 	float cy = hh_bottom + U(2.4f), ch = y + h - cy, gap = U(2), cw = (w - gap * 2) / 3;
-	int unread = 0; for (int i = 0; i < S.nN; i++) unread += S.notifs[i].src!=SRC_IOS && !S.notifs[i].read;
+	int unread = 0; for (int i = 0; i < S.nN; i++) unread += !S.notifs[i].read;
 	for (int i = 0; i < 3; i++) {
 		hfocus[i] = i == S.home_i ? 1 : 0;   /* the compositor crossfades the change */
 		float f = hfocus[i], sc = 1 + .025f * f, ww = cw * sc, hh = ch * sc, cx = x + i * (cw + gap) - (ww - cw) / 2, yy = cy - U(.8f) * f - (hh - ch) / 2;
@@ -69,9 +69,9 @@ void scr_home(void) {
 		} else if (i == 1) {
 			static char pls[32]; if (unread) { snprintf(pls, 32, "%d mới", unread); pl = pls; pc = 1; } else pl = "Đã đọc hết";
 			snprintf(big, 32, "%d", unread); snprintf(un, 48, "chưa đọc");
-			int last=0;while(last<S.nN && S.notifs[last].src==SRC_IOS)last++;if(last<S.nN) { Notif *n = &S.notifs[last]; const char *ti = ST.priv == 2 ? "Thông báo mới" : n->from; const char *tx = ST.priv == 0 ? n->text : ST.priv == 1 ? "Tin nhắn mới" : n->app; snprintf(s1, 200, "%s: %s", ti, tx); }
+			int last=0;if(last<S.nN) { Notif *n = &S.notifs[last]; const char *ti = ST.priv == 2 ? "Thông báo mới" : n->from; const char *tx = ST.priv == 0 ? n->text : ST.priv == 1 ? "Tin nhắn mới" : n->app; snprintf(s1, 200, "%s: %s", ti, tx); }
 			else snprintf(s1, 200, "Chưa có thông báo");
-			snprintf(s2, 200, "%s Android  %s PC", S.ph[0].on ? "●" : "○", S.pc.link == 2 ? "●" : "○");
+			snprintf(s2, 200, "%s Android  %s iPhone  %s PC", S.ph[0].on ? "●" : "○", S.ph[SRC_IOS].on ? "●" : "○", S.pc.link == 2 ? "●" : "○");
 		} else {
 			if (S.mu.state == 1) { pl = "Đang phát nhạc"; pc = 1; } else pl = THEME_NAMES[ST.th];
 			if (d) { snprintf(big, 32, "%.0f°", d->t); snprintf(un, 48, "%s", CITIES[ST.city].n); }
@@ -308,8 +308,8 @@ void key_pc(int tab, Key k) {
 
 /* ======================= THÔNG BÁO ======================= */
 static int nfilter(int *idx) {
-	static const int F[3] = {-1, SRC_AND, SRC_PC}; int f = F[S.tab[SEC_NOTIF] % 3], n = 0;
-	for (int i = 0; i < S.nN; i++) if (S.notifs[i].src!=SRC_IOS && (f < 0 || (int)S.notifs[i].src == f)) idx[n++] = i;
+	static const int F[4] = {-1, SRC_AND, SRC_IOS, SRC_PC}; int f = F[S.tab[SEC_NOTIF] % 4], n = 0;
+	for (int i = 0; i < S.nN; i++) if (f < 0 || (int)S.notifs[i].src == f) idx[n++] = i;
 	return n;
 }
 static bool notif_multi;
@@ -318,8 +318,8 @@ void notif_multi_cancel(void){notif_multi=false;for(int i=0;i<S.nN;i++)S.notifs[
 static int notif_selected(void){int n=0;for(int i=0;i<S.nN;i++)n+=S.notifs[i].selected;return n;}
 static void notif_delete_selected(void){int removed=0,keep=0;for(int i=0;i<S.nN;i++){if(S.notifs[i].selected){removed++;continue;}if(keep!=i)S.notifs[keep]=S.notifs[i];keep++;}S.nN=keep;S.notif_i=0;notif_multi_cancel();notifs_save();toast("Đã xóa %d thông báo trên Brick",removed);}
 static void avh(Notif *n, float x, float y, float s, float r, float fs) {
-	Canvas *im=asset_image(n->icon_key);
-    if (im && n->kind == 0) { g_image(S.cv,im,x,y,s,s,r,1); return; }
+	Canvas *im=asset_notif_icon(n->app,n->icon_key);
+    if (im && (n->kind == 0||n->via==VIA_ANCS||asset_bundled_icon(n->app))) { g_image(S.cv,im,x,y,s,s,r,1); return; }
     /* App icon when available; initials are a fallback. */
 	extern void avatar_pub(float, float, float, float, uint32_t, const char *, const char *, const char *, float);
 	char av[16]; initials(n->from, av);
@@ -334,7 +334,6 @@ void scr_notif(void) {
 	/* device chips */
 	float cx = x; TStyle ds = ui(1.75f, 400);
 	for (int s = 0; s < 3; s++) {
-        if(s==SRC_IOS)continue;
 		bool on = s == SRC_PC ? S.pc.link == 2 : S.ph[s].on;
 		if (s != SRC_PC && on && S.ph[s].bat>=0) snprintf(b, sizeof b, "%s %d%%", src_os(s), S.ph[s].bat); else snprintf(b, sizeof b, "%s", src_os(s));
 		float cw = U(1.2f) * 2 + U(1) + U(.6f) + text_w(ds, b), ch = U(1.75f) * 1.35f + U(.8f);
@@ -376,7 +375,7 @@ void scr_notif(void) {
 	py += U(7) + U(1.4f);
 	TStyle ms = ui(2.6f, 400); ms.lh = 1.45f; py += text_wrap(S.cv, ms, px, py, pw, 6, t->ink, c->text) + U(1.4f);
 	if (c->replied[0]) { icon("check", px, py + U(.2f), U(2.3f), t->ac); snprintf(b, sizeof b, c->reply_pending?"Đang gửi: “%s”":"Đã trả lời: “%s”", c->replied); py += text_wrap(S.cv, ui(1.85f, 400), px + U(3), py, pw - U(3), 2, t->ac, b) + U(1.4f); }
-	if (!c->can_reply && c->src == SRC_IOS) text_wrap(S.cv, ui(1.85f, 400), px, py, pw, 3, t->mut, c->via==VIA_ANCS?"Thông báo trực tiếp từ iPhone qua Bluetooth ANCS.":"Thông báo iPhone qua Phone Link trên PC.");
+	if (!c->can_reply && c->src == SRC_IOS) text_wrap(S.cv, ui(1.85f, 400), px, py, pw, 3, t->mut, c->via==VIA_ANCS?"Thông báo từ iPhone qua Bluetooth. iPhone không cho trả lời từ Brick.":"Thông báo iPhone qua Phone Link trên PC.");
 	/* actions pinned to the bottom */
 	float ay = y + h - U(2.2f) - U(4.7f), ax = px; TStyle as = ui(1.9f, 400); float row0 = ay;
 	const char *A[4][2]; int na = 0;

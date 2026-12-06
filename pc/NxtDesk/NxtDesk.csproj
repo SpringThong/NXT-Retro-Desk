@@ -8,8 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>NXT Desk</AssemblyName>
     <RootNamespace>NxtDesk</RootNamespace>
-    <Version>1.6.0</Version>
-    <InformationalVersion>1.6 Public</InformationalVersion>
+    <Version>1.9.0</Version>
+    <InformationalVersion>1.9 Public</InformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <Product>NXT Retro Desk (PC)</Product>

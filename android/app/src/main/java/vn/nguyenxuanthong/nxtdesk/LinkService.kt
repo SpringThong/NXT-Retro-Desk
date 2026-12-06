@@ -175,7 +175,7 @@ class LinkService : Service() {
         } catch (_: Exception) {}
     }
 
-    private fun hello(): JSONObject = JSONObject().put("t", "hello").put("role", "android").put("name", Build.MODEL).put("ver", "1.6")
+    private fun hello(): JSONObject = JSONObject().put("t", "hello").put("role", "android").put("name", Build.MODEL).put("ver", "1.9")
 
     /** Pair with a code from the Brick. Runs on a worker thread. */
     fun pair(ip: String, code: String, done: (Boolean) -> Unit) {
@@ -355,7 +355,7 @@ class LinkService : Service() {
         send(JSONObject().put("media_seq",seq).put("art",art).put("t", "media").put("title", md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: "")
             .put("artist", md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: "").put("album", md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM) ?: "")
             .put("state", if (c == null) 0 else if (playing) 1 else 2).put("pos", pos).put("dur", md?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0)
-            .put("vol",mediaVolume(c)))
+            .put("vol",mediaVolume(c)).put("seek",canSeek(st)))
             } catch(_:Exception){} finally {mediaBusy.set(false)} }
     }
     private fun sendMediaFast(){try{
@@ -365,8 +365,10 @@ class LinkService : Service() {
         send(JSONObject().put("t","media").put("media_seq",seq).put("title",md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?:"")
             .put("artist",md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)?:"").put("album",md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM)?:"")
             .put("state",if(c==null)0 else if(playing)1 else 2).put("pos",st?.position?:0L).put("dur",md?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION)?:0L)
-            .put("vol",mediaVolume(c)))
+            .put("vol",mediaVolume(c)).put("seek",canSeek(st)))
     }catch(_:Exception){}}
+    /* 1.9: Brick asks for "seek" only when the player says it can. */
+    private fun canSeek(st:PlaybackState?):Boolean{val a=st?.actions?:0L;return (a and (PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND))!=0L}
     private val mediaDone=LinkedHashMap<Long,JSONObject>()
     private fun mediaControl(op: String, v: Int,step:Int=0,id:Long=0) {
         if(id!=0L&&mediaDone.containsKey(id)){send(mediaDone[id]!!);sendMediaFast();return;}
@@ -386,6 +388,16 @@ class LinkService : Service() {
                           else am.setStreamVolume(AudioManager.STREAM_MUSIC,MediaMath.target(am.getStreamVolume(AudioManager.STREAM_MUSIC),am.getStreamMaxVolume(AudioManager.STREAM_MUSIC),v,0),0)
                           ok=true}
                 }
+            }else if(op=="seek"){
+                /* v: target position in ms (from the Brick's estimate); step: ±ms for players that only fast-forward/rewind */
+                val st=c?.playbackState;val actions=st?.actions?:0L
+                if(c!=null&&st!=null&&(actions and PlaybackState.ACTION_SEEK_TO)!=0L){
+                    val now=if(st.state==PlaybackState.STATE_PLAYING)st.position+((SystemClock.elapsedRealtime()-st.lastPositionUpdateTime)*st.playbackSpeed).toLong() else st.position
+                    val target=if(v>=0)v.toLong() else now+step
+                    c.transportControls.seekTo(if(target<0L)0L else target);ok=true
+                }else if(c!=null&&(actions and (PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND))!=0L){
+                    if(step>=0)c.transportControls.fastForward() else c.transportControls.rewind();ok=true
+                }else error="Trình phát này không hỗ trợ tua"
             }else{
                 val actions=c?.playbackState?.actions?:0L;val playing=c?.playbackState?.state==PlaybackState.STATE_PLAYING
                 val operation=if(op=="toggle")if(playing)"pause" else "play" else op

@@ -5,7 +5,7 @@
 TG5040   ?= /home/claude/tg5040/compiler
 CROSS    ?= $(TG5040)/bin/aarch64-nextui-linux-gnu-
 SYSROOT  ?= $(TG5040)/aarch64-nextui-linux-gnu/libc
-VERSION  := 1.6
+VERSION  := 1.9
 HOST_CFLAGS ?= $(shell pkg-config --cflags freetype2 libpng openssl) $(shell pkg-config --exists libjpeg && echo -DHAVE_JPEG)
 HOST_LIBS_JPEG := $(shell pkg-config --exists libjpeg && pkg-config --libs libjpeg)
 HOST_LIBS ?= $(shell pkg-config --libs freetype2 libpng openssl) $(HOST_LIBS_JPEG)
@@ -20,7 +20,12 @@ build/host/nxt-retro-desk: $(SRC) src/plat_host.c src/demo.c src/*.h
 	gcc -O2 -g -DHOST $(WARN) -Isrc $(HOST_CFLAGS) $(SRC) src/plat_host.c src/demo.c -o $@ \
 	    $(HOST_LIBS) -lz -lpthread -ldl -lm
 
-device: build/tg5040/nxt-retro-desk build/tg5040/libnxtdesk_osd.so
+device: build/tg5040/nxt-retro-desk build/tg5040/libnxtdesk_osd.so build/tg5040/nxt-desk-ancs
+
+# iPhone (Bluetooth LE ANCS/AMS) helper, pure Go, vendored modules.
+build/tg5040/nxt-desk-ancs: $(wildcard ancs/*.go) ancs/go.mod
+	@mkdir -p $(@D)
+	cd ancs && go test -mod=vendor ./... && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -buildvcs=false -mod=vendor -trimpath -ldflags="-s -w" -o ../$@ .
 build/tg5040/nxt-retro-desk: $(SRC) src/plat_sdl.c src/*.h
 	@mkdir -p $(@D)
 	$(CROSS)gcc -O2 -mcpu=cortex-a53 -ffunction-sections -fdata-sections -DHAVE_JPEG $(WARN) -Isrc \

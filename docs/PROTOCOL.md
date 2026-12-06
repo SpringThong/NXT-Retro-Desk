@@ -1,11 +1,11 @@
-# NXT Desk 1.5 Test protocol
+# NXT Desk protocol (1.9)
 
 JSON objects delimited by newline over TCP 47800. Maximum line buffer 256 KiB.
 UDP 47801 announces discovery. Pair with the current six-digit code, store the returned token, then reconnect using that token.
 
 Client hello has `t:hello`, role `pc` or `android`, `name`, `ver` and either `code` or `token`.
 Brick returns `t:welcome`, `token`, `name`, `ver`.
-The iOS source number remains reserved for reading old notification files; iOS packets and Phone Link relaying are inactive.
+The iOS source number is used by the Bluetooth LE iPhone helper (`bin/tg5040/nxt-desk-ancs`, ANCS/AMS), not by TCP clients. Phone Link relaying stays inactive.
 
 Media, notification, assets, commands and ping retain the previous PC/Android packet fields.
 Asset IDs are SHA-256 digests. Media/spectrum commands use sequence numbers, acknowledgements and existing retry/deduplication handling.
@@ -24,3 +24,13 @@ Limits: 64 events and 32 Tasks. Calendar events carry local display epoch second
 Brick sends `{"t":"cal_request"}` to Android when the user refreshes. The phone authorizes Google locally and sends data, never Google credentials/tokens. Refresh and display are read-only in this test build. No task update/delete command exists.
 
 Snapshots persist as `agenda-v2.json` with atomic file replacement. Legacy agenda.bin is parsed with its old struct layout when no JSON cache exists.
+
+## Media seek (1.9)
+
+Clients that can seek add `"seek":true` to each `t:media` snapshot (Android: the player allows ACTION_SEEK_TO / fast-forward / rewind; Windows: GSMTC `IsPlaybackPositionEnabled`). Only then does the Brick send
+
+```json
+{"t":"media","op":"seek","v":95000,"step":10000,"id":1796290000000001}
+```
+
+`v` is the target position in milliseconds (the Brick's estimate from the last snapshot), `step` the signed delta in milliseconds for players that only fast-forward/rewind. The client replies with the usual `media_ack` and a fresh snapshot. Clients from 1.6 never report `seek`, so they never receive this op (1.6 would have treated an unknown op as pause/toggle).

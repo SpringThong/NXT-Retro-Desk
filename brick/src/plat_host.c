@@ -77,6 +77,20 @@ int host_script_step(void) {
         case 'I': {compose_frame();desk_gpu_stage_begin();compose_frame();if(fb)img_save_png(fb,arg);fprintf(stderr,"GPU_STAGE_GAP active=%d\n",desk_gpu_viz_active());break;}
         case 'O': {app_lock();extern void osd_test(void);osd_test();app_unlock();break;}
         case 'P': host_bench_ui(atoi(arg));break;
+        case 'A': {app_lock();extern void bt_ancs_feed(const char *);char line[160];snprintf(line,sizeof line,"{\"t\":\"music_art\",\"hash\":\"%s\"}",arg);bt_ancs_feed(line);app_unlock();break;}
+        case 'H': {app_lock();sheet_open((SheetType)atoi(arg));app_unlock();break;}
+        case 'Y': {app_lock();extern void bt_ancs_feed(const char *);int n=atoi(arg);
+            static const char *L[]={"",
+              "{\"t\":\"state\",\"text\":\"Đã kết nối qua Bluetooth LE · chờ thông báo mới\",\"on\":true,\"raw\":12,\"complete\":9}",
+              "{\"t\":\"classic\",\"text\":\"iPhone đang nối qua Bluetooth thường · vào Kết nối › iPhone để ghép lại qua BLE\"}",
+              "{\"t\":\"prompt\",\"code\":\"482915\",\"token\":3}",
+              "{\"t\":\"pair_window\",\"on\":true}",
+              "{\"t\":\"music_ready\",\"session\":\"abc\"}",
+              "{\"t\":\"music\",\"title\":\"Lạc Trôi\",\"artist\":\"Sơn Tùng M-TP\",\"album\":\"m-tp M-TP\",\"state\":1,\"pos\":42000,\"dur\":233000,\"vol\":60}",
+              "{\"t\":\"music_cmds\",\"list\":[0,1,2,3,4,5,6,9,10]}",
+              "{\"t\":\"detail\",\"id\":\"ios-1\",\"category\":4,\"flags\":0,\"kind\":0,\"app\":\"Messenger\",\"from\":\"Thu Hà\",\"body\":\"Tối nay đi ăn lẩu không? 🍲\"}",
+              "{\"t\":\"state\",\"text\":\"Đang chờ iPhone · mở nRF Connect › SCAN › NXT Desk › CONNECT\",\"on\":false}"};
+            if(n>0&&n<(int)(sizeof L/sizeof *L))bt_ancs_feed(L[n]);app_unlock();break;}
         case 'Q': return 0;
 	}
 	return 1;

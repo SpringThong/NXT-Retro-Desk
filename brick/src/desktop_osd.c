@@ -16,12 +16,13 @@ static void osd_draw(const Notif *n) {
     Canvas *old=S.cv,*c=cv_new(W_,H_);if(!c)return;S.cv=c;g_noclip();
     int x=(int)U(3),y=(int)U(2),w=(int)U(94),h=(int)U(17.5f);
     g_rrect(c,x,y,w,h,U(1.7f),0xf51a2028);g_rrect_stroke(c,x,y,w,h,U(1.7f),1,0xff6eb7ef);
-    Canvas *logo=asset_image(n->icon_key);
+    Canvas *logo=asset_notif_icon(n->app,n->icon_key);
     if(logo)g_image(c,logo,x+U(1.6f),y+U(2.4f),U(7.2f),U(7.2f),U(1.4f),1);
     else icon(n->kind?"call":"bell",x+U(2.8f),y+U(3.6f),U(4.4f),0xff83bcff);
     char line[220];snprintf(line,sizeof line,"%s · %s",n->app,src_via_name(n->src,n->via));
-    txt(ui(1.65f,400),x+U(11),y+U(1.2f),w-U(14),0xffb3c3d4,line);
-    txt(ui(2.4f,700),x+U(11),y+U(3.7f),w-U(14),0xffffffff,ST.priv==2?"Thông báo mới":n->from);
+    /* sender first, then app and device, as on the iPhone banner */
+    txt(ui(2.4f,700),x+U(11),y+U(1.2f),w-U(14),0xffffffff,ST.priv==2?"Thông báo mới":n->from);
+    txt(ui(1.65f,400),x+U(11),y+U(5.0f),w-U(14),0xffb3c3d4,line);
     text_wrap(S.cv,ui(2.0f,400),x+U(11),y+U(7.3f),w-U(14),2,0xffe4edf6,ST.priv==0?n->text:ST.priv==1?"Tin nhắn mới":"Mở Desk để xem");
     struct timespec ts;clock_gettime(CLOCK_MONOTONIC,&ts);uint64_t expires=(uint64_t)ts.tv_sec*1000+ts.tv_nsec/1000000+(n->kind?10000:5500);
     uint32_t header[4]={0x4e58544e,1,(uint32_t)w,(uint32_t)h};FILE *f=fopen(tmp,"wb");

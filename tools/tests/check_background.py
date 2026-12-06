@@ -27,7 +27,8 @@ with tempfile.TemporaryDirectory(prefix='desk-bg-') as tmp:
    wait_file(b/'run/state',lambda s:s.startswith('HIDDEN'));time.sleep(.2);hidden=rss(proc.pid)
    raw=io.BytesIO();Image.new('RGB',(72,72),(12,240,50)).save(raw,format='PNG');data=raw.getvalue();icon=hashlib.sha256(data).hexdigest()
    s.sendall((json.dumps({'t':'asset','id':icon,'kind':'icon','data':base64.b64encode(data).decode()})+'\n').encode())
-   s.sendall((json.dumps({'t':'notif','id':'bg-test','app':'Messenger','from':'Thông "test"','text':'Tiếng Việt khi chạy nền','reply':False,'icon':icon},ensure_ascii=False)+'\n').encode())
+   # An app without bundled artwork, so the phone's own icon (green) must be drawn.
+   s.sendall((json.dumps({'t':'notif','id':'bg-test','app':'Viber','from':'Thông "test"','text':'Tiếng Việt khi chạy nền','reply':False,'icon':icon},ensure_ascii=False)+'\n').encode())
    toast=json.loads(wait_file(b/'osd/osd_toast_msg'));assert toast['type']=='ui' and toast['duration']==5500 and toast['message']==' '
    im=Image.open(toast['bg']);assert im.size==(toast['w'],toast['h']) and im.mode=='RGBA'
    green=sum(1 for r,g,b,a in im.getdata() if g>180 and r<60 and b<90);assert green>2500,green

@@ -32,7 +32,7 @@ void toast(const char *fmt, ...) {
 	S.toast_t = now_ms(); ov_kick();
 }
 
-static const int TABN[4] = {0, 3, 3, 6};
+static const int TABN[4] = {0, 3, 4, 6};
 int nav_dir;   /* +1 forward (R1, open a section), -1 back (L1, B): direction of the slide */
 
 void bg_for_screen(void) {
@@ -111,7 +111,7 @@ void hints_for(const char *h[][2], int *n) {
 	else switch (S.tab[SEC_DESK]) {
 		case 0: H("←→", "Đổi đồng hồ"); H("X", "Google Calendar"); break;
 		case 1: H("←→", "Thành phố"); H("A", "Làm mới"); break;
-		case 2: H("A", "Phát/Dừng"); H("←→", "Đổi bài"); H("↑↓", "Âm lượng"); H("X", "Nguồn"); break;
+		case 2: H("A", "Phát/Dừng"); H("←→", "Đổi bài · giữ: tua"); H("↑↓", "Âm lượng"); H("X", "Nguồn"); break;
 		case 5: H("A", "Toàn màn hình"); H("←→", "Đổi ảnh"); H("↑↓", "Thời gian"); H("X", "Chủ đề"); H("Y", "Tải ảnh"); break;
 		case 4: H("A", S.fo.run ? "Tạm dừng" : "Bắt đầu"); H("←→", "Chế độ"); H("↑↓", "Số phút"); H("X", S.fo.block ? "Bỏ chặn thông báo" : "Chặn thông báo"); H("Y", "Đặt lại"); break;
 		default: H("↑↓", "Chọn hàng"); H("←→", "Đổi"); H("A", "Đặt làm hình nền"); H("Y", ST.wsrc == 2 ? "Tải ảnh" : ST.wsrc == 1 ? "Quét lại" : "Thêm ảnh"); H("X", ST.wsrc == 2 ? "Chọn chủ đề" : "Nền thời tiết"); break;
@@ -207,7 +207,7 @@ int main(int argc, char **argv) {
 	paths();
 	char fd[520]; snprintf(fd, sizeof fd, "%s/fonts", S.res); if (font_init(fd)) { fprintf(stderr, "Desk: fonts missing in %s\n", fd); return 1; }
 	snprintf(fd, sizeof fd, "%s/icons", S.res); icon_init(fd);
-	settings_load();if(ST.bt_ancs)bt_ancs_start();
+	settings_load();extern void bt_ancs_boot(void);bt_ancs_boot();
 	int w = 1024, h = 768; if (plat_init(&w, &h)) return 1;
 	S.cv = cv_new(w, h);
 	theme_apply(); hw_init(); walls_scan(); notifs_load(); focus_load(); weather_init(); asset_start(); music_worker_start(); link_start();

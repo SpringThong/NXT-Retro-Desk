@@ -370,7 +370,7 @@ void key_weather(Key k) {
 }
 
 /* ======================= MUSIC ======================= */
-static const char *MSRC[] = {"NXT Retro Music · Brick", "Trình phát trên PC", "Điện thoại"};
+static const char *MSRC[] = {"Brick", "PC", "Android", "iPhone"};
 int music_src;
 static Canvas *music_static;static char music_static_key[1400];
 static float music_rx,music_rw,music_time_y,music_volume_y;
@@ -390,7 +390,7 @@ void scr_music(void) {
 	viz_on = false;
 	const Theme *t = T(); char b[200]; MusicSnap *m = &S.mu;
  extern int bg_visual_id;char key[1400];
- snprintf(key,sizeof key,"%d|%s|%d|%d|%d|%d|%d|%d|%d|%p|%s|%s|%s|%s",bg_visual_id,t->id,ST.glass,music_src,S.amb,m->ok,m->state,S.pc.link,S.ph[0].on,(void*)m->cover,m->cover_path,m->title,m->artist,m->album);
+ snprintf(key,sizeof key,"%d|%s|%d|%d|%d|%d|%d|%d|%d|%d|%p|%s|%s|%s|%s",bg_visual_id,t->id,ST.glass,music_src,S.amb,m->ok,m->state,S.pc.link,(S.ph[0].on|(S.ph[1].on<<1)|(iphone_music_ready()<<2)|(bt_ancs_link()<<3)),music_can_seek(),(void*)m->cover,m->cover_path,m->title,m->artist,m->album);
  if(music_static&&!strcmp(key,music_static_key)){g_copy(S.cv,music_static);viz_on=true;music_dynamic();return;}
  Canvas *target=S.cv;if(!music_static)music_static=cv_new(W_,H_);
  if(music_static){S.cv=music_static;g_clear(S.cv,0);}
@@ -402,16 +402,19 @@ void scr_music(void) {
 	if (cov) g_image(S.cv, cov, (int)x, (int)cy, cov->w, cov->h, r, 1); else g_rrect_v(S.cv, x, cy, cs, cs, r, t->ac, t->ac2);
 	float rx = x + cs + U(3.4f), rw = x + w - rx;
 	float th = U(1.95f) * 1.35f + U(1.1f) + U(2.2f) + U(4.4f) * 1.1f * 2 + U(.6f) + U(2.4f) * 1.35f + U(2.2f) + U(1.85f) * 1.35f + U(2) + U(9) + U(2.4f) + U(6.6f) + U(1.2f) + LBH();
-	float tot = 0; for (int i = 0; i < 3; i++) tot += text_w(ui(1.95f, i == music_src ? 600 : 400), MSRC[i]) + U(3.4f) + U(1);
+	float tot = 0; for (int i = 0; i < 4; i++) tot += text_w(ui(1.95f, i == music_src ? 600 : 400), MSRC[i]) + U(3.4f) + U(1);
 	bool two = tot - U(1) > rw; if (two) th += U(1.95f) * 1.35f + U(1.1f) + U(1);
 	float y = VY + VH / 2 - th / 2, cx = rx;
-	if (!S.amb) for (int i = 0; i < 3; i++) { float cw = text_w(ui(1.95f, i == music_src ? 600 : 400), MSRC[i]) + U(3.4f); if (cx + cw > rx + rw + 1) { cx = rx; y += U(1.95f) * 1.35f + U(1.1f) + U(1); } cx += chip(cx, y, MSRC[i], i == music_src, 1.95f) + U(1); }
+	if (!S.amb) for (int i = 0; i < 4; i++) { float cw = text_w(ui(1.95f, i == music_src ? 600 : 400), MSRC[i]) + U(3.4f); if (cx + cw > rx + rw + 1) { cx = rx; y += U(1.95f) * 1.35f + U(1.1f) + U(1); } cx += chip(cx, y, MSRC[i], i == music_src, 1.95f) + U(1); }
 	y += U(1.95f) * 1.35f + U(1.1f) + U(2.2f);
 	bool ok = m->ok && m->title[0];
 	TStyle tt = ui(4.4f, 700); tt.lh = 1.1f; tt.track = -.01f;
-	float used = text_wrap(S.cv, tt, rx, y, rw, 2, t->ink, ok ? m->title : music_src == 0 ? "Chưa phát nhạc" : music_src == 1 ? (S.pc.link == 2 ? "PC không phát nhạc" : "PC chưa kết nối") : (S.ph[0].on ? "Điện thoại không phát nhạc" : "Điện thoại chưa kết nối"));
+	const char *empty = music_src == 0 ? "Chưa phát nhạc" : music_src == 1 ? (S.pc.link == 2 ? "PC không phát nhạc" : "PC chưa kết nối")
+		: music_src == 2 ? (S.ph[SRC_AND].on ? "Android không phát nhạc" : "Android chưa kết nối")
+		: bt_ancs_link() == 2 ? "iPhone nối qua Bluetooth thường" : iphone_music_ready() ? "Mở nhạc trên iPhone" : S.ph[SRC_IOS].on ? "Chờ dịch vụ nhạc iPhone" : "iPhone chưa kết nối";
+	float used = text_wrap(S.cv, tt, rx, y, rw, 2, t->ink, ok ? m->title : empty);
 	y += fmaxf(used, U(4.4f) * 1.1f) + U(.6f);
-	if (ok) snprintf(b, sizeof b, "%s%s%s", m->artist, m->album[0] ? " · " : "", m->album); else snprintf(b, sizeof b, "%s", music_src == 0 ? "Mở NXT Retro Music hoặc Music của NX Redux để phát" : "Mở trình phát nhạc trên thiết bị");
+	if (ok) snprintf(b, sizeof b, "%s%s%s", m->artist, m->album[0] ? " · " : "", m->album); else snprintf(b, sizeof b, "%s", music_src == 0 ? "Mở NXT Retro Music hoặc Music của NX Redux để phát" : music_src == 3 && bt_ancs_link() == 2 ? "Vào Cài đặt › Kết nối › iPhone để ghép lại qua BLE" : "Mở trình phát nhạc trên thiết bị");
 	txt(ui(2.4f, 400), rx, y, rw, t->mut, b); y += U(2.4f) * 1.35f + U(2.2f);
 	music_rx=rx;music_rw=rw;music_time_y=y;
 	y += LBH() + U(2);
@@ -426,16 +429,39 @@ void scr_music(void) {
 	float vh = U(6.6f); viz_x = rx; viz_y = y; viz_w = rw; viz_h = vh; viz_on = true;   /* bars are drawn by the GPU each frame */
 	y += vh + U(1.2f);
 	if (!S.amb) {
-	static const char *NOTE[] = {"Phát bằng NXT Retro Music, giữ EQ và đường âm thanh của Brick", "Brick là remote: điều khiển trình phát trên PC", "Điều khiển nhạc đang phát trên điện thoại"};
-	txt(ui(1.85f, 400), rx, y, rw, t->mut, NOTE[music_src]);}
+	static const char *NOTE[] = {"Phát bằng NXT Retro Music, giữ EQ và đường âm thanh của Brick", "Brick là remote: điều khiển trình phát trên PC", "Điều khiển nhạc đang phát trên Android", "Nhạc trên iPhone qua Bluetooth · phổ minh họa"};
+	snprintf(b, sizeof b, "%s", NOTE[music_src]);
+	txt(ui(1.85f, 400), rx, y, rw, t->mut, b);}
  if(music_static){S.cv=target;g_copy(target,music_static);snprintf(music_static_key,sizeof music_static_key,"%s",key);}
  music_dynamic();
 }
+/* Left/right: a tap changes track, holding seeks (the D-pad repeats every
+ * ~110 ms after ~380 ms). The track change waits until we know it was a tap. */
+static struct { Key k; uint32_t t0, last_seek; bool pending, seeking; } mk;
+void music_key_tick(void) {
+	if (!mk.pending || (int32_t)(now_ms() - mk.t0) < 450) return;
+	mk.pending = false;
+	if (!mk.seeking) music_cmd(mk.k == K_RIGHT ? 8 : 9, 0);
+}
 void key_music(Key k) {
 	if (k == K_A) { music_cmd(7, 0); }
-	if (k == K_LEFT || k == K_RIGHT) music_cmd(k == K_RIGHT ? 8 : 9, 0);
-	if (k == K_UP || k == K_DOWN) { int v = S.mu.vol + (k == K_UP ? 5 : -5); if (v < 0) v = 0; if (v > 100) v = 100; music_cmd(25, k==K_UP?5:-5); S.mu.vol = v; }
-	if (k == K_X) { music_src = (music_src + 1) % 3; S.mu.ok = false; S.mu.title[0] = 0; cv_free(S.mu.cover); S.mu.cover = NULL; S.mu.cover_path[0] = 0; music_poll(); go(SEC_DESK, 2); toast("Nguồn phát: %s", MSRC[music_src]); }
+	if (k == K_LEFT || k == K_RIGHT) {
+		uint32_t n = now_ms();
+		if (mk.pending && mk.k == k) {
+			mk.t0 = n;
+			if (!mk.seeking || (int32_t)(n - mk.last_seek) >= 350) {
+				if (music_can_seek()) music_seek(k == K_RIGHT ? 10 : -10);
+				else if (!mk.seeking) music_seek(k == K_RIGHT ? 10 : -10); /* explains why it cannot seek */
+				mk.seeking = true; mk.last_seek = n;
+			}
+			return;
+		}
+		if (mk.pending && !mk.seeking) music_cmd(mk.k == K_RIGHT ? 8 : 9, 0);
+		mk.k = k; mk.t0 = n; mk.pending = true; mk.seeking = false;
+		return;
+	}
+	if (k == K_UP || k == K_DOWN) { int v = S.mu.vol + (k == K_UP ? 5 : -5); if (v < 0) v = 0; if (v > 100) v = 100; music_cmd(25, k==K_UP?5:-5); if (music_src != 3) S.mu.vol = v; }
+	if (k == K_X) { music_select((music_src + 1) % 4); go(SEC_DESK, 2); toast("Nguồn phát: %s", MSRC[music_src]); }
 	dirty();
 }
 

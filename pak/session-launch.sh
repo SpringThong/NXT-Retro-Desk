@@ -8,7 +8,7 @@ export NXT_DESK_ROM="${NXT_DESK_ROM:-nxredux}"
 export SDCARD_PATH="${SDCARD_PATH:-/mnt/SDCARD}"
 export NXT_DESK_RUN="/tmp/nxt-retro-desk-$(id -u)"
 LOG="$DIR/NXT_Desk_Log.txt"
-case "$(uname -m)" in aarch64|arm64) ;; *) printf '%s\n' 'NXT Desk 1.6 requires 64-bit TrimUI Brick / Brick Pro firmware.' > "$LOG"; exit 1 ;; esac
+case "$(uname -m)" in aarch64|arm64) ;; *) printf '%s\n' 'NXT Desk 1.9 requires 64-bit TrimUI Brick / Brick Pro firmware.' > "$LOG"; exit 1 ;; esac
 if [ -z "${NXT_DESK_DATA:-}" ]; then
     NXT_DESK_DATA="${SHARED_USERDATA_PATH:-$SDCARD_PATH/Desk/Userdata}/nxt-retro-desk"
     export NXT_DESK_DATA
@@ -16,6 +16,8 @@ fi
 mkdir -p "$NXT_DESK_DATA" "$NXT_DESK_DATA/logs" "$SDCARD_PATH/Desk/Wallpapers" || exit 1
 LOGDIR="$NXT_DESK_DATA/logs"
 export LD_LIBRARY_PATH="$DIR/bin/tg5040:/usr/trimui/lib:${LD_LIBRARY_PATH:-}:/usr/lib:/lib"
+# OTA from 1.6 installs the iPhone helper without the execute bit.
+chmod 755 "$DIR/bin/tg5040/nxt-desk-ancs" 2>/dev/null || :
 [ ! -r "$DIR/bin/tg5040/libnxtdesk_osd.so" ] || cp "$DIR/bin/tg5040/libnxtdesk_osd.so" /tmp/nxt-desk-overlay.so
 if [ -d /tmp/trimui_osd ]; then /bin/sh "$DIR/overlay-setup.sh" disable >> "$LOGDIR/overlay-migration.txt" 2>&1; fi
 BIN="$DIR/bin/tg5040/nxt-retro-desk"

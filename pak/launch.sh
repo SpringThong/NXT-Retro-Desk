@@ -1,5 +1,5 @@
 #!/bin/sh
-# NXT Retro Desk 1.6 Public — NX Redux Tools pak.
+# NXT Retro Desk 1.9 Public — NX Redux Tools pak.
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 export PLATFORM="${PLATFORM:-tg5040}"
 export NXT_DESK_ROM=nxredux

@@ -249,12 +249,13 @@ static void on_message(Client *c, cJSON *m) {
 	else if (!strcmp(t, "bat")) { if (src != SRC_PC && S.ph[src].bat != (int)jf(m,"v",0)) { S.ph[src].bat = (int)jf(m, "v", 0); chrome_kick(); } }
 	else if(!strcmp(t,"ios"))return;
     else if(!strcmp(t,"spectrum")){cJSON *a=cJSON_GetObjectItem(m,"bands"),*sq=cJSON_GetObjectItem(m,"seq");uint64_t seq=cJSON_IsNumber(sq)?(uint64_t)sq->valuedouble:0;if(cJSON_GetArraySize(a)==28&&(!seq||seq>c->spectrum_seq)){float bins[28];bool valid=true;for(int i=0;i<28;i++){cJSON *v=cJSON_GetArrayItem(a,i);if(!cJSON_IsNumber(v)||!isfinite(v->valuedouble)){valid=false;break;}bins[i]=v->valuedouble;}if(valid){c->spectrum_seq=seq;extern void music_spectrum(Src,const float*,int);music_spectrum(c->role,bins,28);}}}
-	else if (!strcmp(t, "media")) {cJSON *seq=cJSON_GetObjectItem(m,"media_seq");if(cJSON_IsNumber(seq)&&seq->valuedouble>0){uint64_t v=(uint64_t)seq->valuedouble;if(v<=c->media_seq)return;c->media_seq=v;} extern void music_remote(Src, const char *, const char *, const char *, int, int, int, int); music_remote(c->role, js(m, "title", ""), js(m, "artist", ""), js(m, "album", ""), (int)jf(m, "state", 0), (int)jf(m, "pos", 0), (int)jf(m, "dur", 0), (int)jf(m, "vol", -1)); if(cJSON_GetObjectItem(m,"art"))music_remote_art(c->role,js(m,"art","")); if (c->role == SRC_PC) S.pc.playing = jf(m, "state", 0) == 1; }
+	else if (!strcmp(t, "media")) {cJSON *seq=cJSON_GetObjectItem(m,"media_seq");if(cJSON_IsNumber(seq)&&seq->valuedouble>0){uint64_t v=(uint64_t)seq->valuedouble;if(v<=c->media_seq)return;c->media_seq=v;} extern void music_remote(Src, const char *, const char *, const char *, int, int, int, int); music_remote(c->role, js(m, "title", ""), js(m, "artist", ""), js(m, "album", ""), (int)jf(m, "state", 0), (int)jf(m, "pos", 0), (int)jf(m, "dur", 0), (int)jf(m, "vol", -1)); if(cJSON_GetObjectItem(m,"art"))music_remote_art(c->role,js(m,"art",""));music_remote_seek(c->role,cJSON_IsTrue(cJSON_GetObjectItem(m,"seek"))); if (c->role == SRC_PC) S.pc.playing = jf(m, "state", 0) == 1; }
     else if (!strcmp(t,"cal") && c->role==SRC_AND)cal_ingest(m,c->name);
 	else if (!strcmp(t, "loc")) loc_update(jf(m, "lat", 0), jf(m, "lon", 0), js(m, "name", ""), 2,jf(m,"accuracy",-1),(time_t)(cJSON_IsNumber(cJSON_GetObjectItem(m,"at"))?cJSON_GetObjectItem(m,"at")->valuedouble:0));
 	else if (!strcmp(t, "ping")) cl_send(c, "{\"t\":\"pong\"}");
 }
 static void set_online(Client *c, bool on) {
+    if(!on)music_offline(c->role);
 	if (c->role == SRC_PC) { if (on) { S.pc.link = 2; snprintf(S.pc.name, sizeof S.pc.name, "%s", c->name); } else { S.pc.link=1;iphone_relay_update(false,NULL,-1); } }
 	else { S.ph[0].on = on; if (on) snprintf(S.ph[0].name, sizeof S.ph[0].name, "%s", c->name); }
 	if (on) toast("Đã kết nối %s", c->name); else toast("Mất kết nối %s", c->name);
@@ -280,7 +281,7 @@ static void handle_hello(Client *c, cJSON *m) {
 	pairs_save();
 	c->authed = true; snprintf(c->token, sizeof c->token, "%s", PAIR[idx].token);
 	snprintf(out, sizeof out, "{\"t\":\"welcome\",\"token\":\"%s\",\"name\":\"%s\",\"ver\":\"%s\"}", c->token, brick_name, DESK_VERSION); cl_send(c, out);
-	if (S.sh.type == SH_PAIR) sheet_close();
+	if (S.sh.type == SH_PAIR || S.sh.type == SH_WIFI) sheet_close();
 	set_online(c, true);
 }
 static void *client_thread(void *arg) {

@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         super.onCreate(b)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(28), dp(20), dp(20)); setBackgroundColor(Color.parseColor("#ECEEEA")) }
         root.addView(ImageView(this).apply { setImageResource(vn.nguyenxuanthong.nxtdesk.R.drawable.ic_launcher) }, dp(64), dp(64))
-        root.addView(text("NXT Desk · 1.6", 28f, true))
+        root.addView(text("NXT Desk · 1.9", 28f, true))
         root.addView(text("Gửi tin nhắn, cuộc gọi, pin, nhạc và lịch từ điện thoại sang TrimUI Brick.", 14f, color = Color.parseColor("#6B6F72")))
         status = text("", 15f, true, Color.parseColor("#FF5A36")); root.addView(status)
         root.addView(text("Brick đang phát trên Wi-Fi này", 13f, color = Color.parseColor("#6B6F72")))
@@ -59,7 +59,7 @@ class MainActivity : Activity() {
         agenda=text("",13f);root.addView(agenda)
         root.addView(button("Cấp quyền và đồng bộ Google Calendar") {requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR),15)})
         root.addView(button("Đồng bộ lịch ngay") {LinkService.start(this);ui.postDelayed({LinkService.instance?.refreshAgenda(true)},400)})
-        root.addView(text("NXT Retro Desk 1.6 · Public",20f,true))
+        root.addView(text("NXT Retro Desk 1.9 · Public",20f,true))
         root.addView(text("Tác giả: Nguyễn Xuân Thông (Spring Thông)\nBrick Pro · NX Redux / Stock · Windows / Android",14f))
         root.addView(button("Hướng dẫn cài và sử dụng") {openLink("https://github.com/SpringThong/NXT-Retro-Desk#huong-dan")})
         root.addView(button("Kiểm tra bản mới trên GitHub") {openLink("https://github.com/SpringThong/NXT-Retro-Desk/releases/latest")})

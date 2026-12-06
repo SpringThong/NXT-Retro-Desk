@@ -1,0 +1,17 @@
+App artwork identifies the originating applications. Each icon is the property of its respective publisher.
+Source: Apple App Store (Vietnam), public software artwork.
+
+Zalo — https://apps.apple.com/vn/app/zalo/id579523206
+Messenger — https://apps.apple.com/vn/app/messenger/id454638411
+Facebook — https://apps.apple.com/vn/app/facebook/id284882215
+WhatsApp — https://apps.apple.com/vn/app/whatsapp/id310633997
+Telegram Messenger — https://apps.apple.com/vn/app/telegram-messenger/id686449807
+Gmail - Email by Google — https://apps.apple.com/vn/app/gmail-email-by-google/id422689480
+Microsoft Outlook — https://apps.apple.com/vn/app/microsoft-outlook/id951937596
+Instagram — https://apps.apple.com/vn/app/instagram/id389801252
+YouTube — https://apps.apple.com/vn/app/youtube/id544007664
+Spotify: Music and Podcasts — https://apps.apple.com/vn/app/spotify-music-and-podcasts/id324684580
+Messages — https://apps.apple.com/vn/app/messages/id1146560473
+FaceTime — https://apps.apple.com/vn/app/facetime/id1110145091
+Mail — https://apps.apple.com/vn/app/mail/id1108187098
+Phone — https://apps.apple.com/vn/app/phone/id1146562108

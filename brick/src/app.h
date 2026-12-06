@@ -9,8 +9,8 @@
 #include <pthread.h>
 #include <time.h>
 
-#define DESK_VERSION "1.6"
-#define DESK_BUILD 16001
+#define DESK_VERSION "1.9"
+#define DESK_BUILD 19000
 #define DESK_STR_(x) #x
 #define DESK_STR(x) DESK_STR_(x)
 #define DESK_SESSION_ID DESK_VERSION "-" DESK_STR(DESK_BUILD)
@@ -48,6 +48,8 @@ extern Settings ST;
 void desk_gpu_stage_begin(void);void desk_gpu_commit(bool);bool desk_gpu_viz_active(void);
 void scr_gallery(void); void key_gallery(Key k); void gallery_bg(void);
 void compose_hidden_free(void); void ui_hidden_free(void); void data_hidden_free(void); void asset_hidden_free(void);
+bool link_test_wifi(void); void link_new_code(void);
+void bt_ancs_counts(char*,size_t); bool bt_ancs_answer(bool); bool bt_ancs_prompting(void); const char *bt_ancs_code(void); int bt_ancs_link(void); bool bt_ancs_paired(void); bool bt_ancs_pairing(void); void bt_ancs_forget(void);
 void bt_ancs_pair_watch(void);bool bt_ancs_cancel_pair(void);void bt_ancs_start(void);void bt_ancs_stop(void);void bt_ancs_poll(void);bool bt_ancs_connected(void);const char *bt_ancs_status(void);
 const char *desk_rom(void);
 void about_sheet_draw(float,float,float,bool,float*);
@@ -100,7 +102,7 @@ typedef struct { char id[200], name[96], src[96], path[400]; int kind,topic; /* 
 
 /* ---------------- app ---------------- */
 typedef enum { SEC_HOME, SEC_PC, SEC_NOTIF, SEC_DESK } Sec;
-typedef enum { SH_NONE, SH_QUICK, SH_SET, SH_CONFIRM, SH_SUM, SH_REPLY, SH_EXIT, SH_PAIR, SH_TOPICS, SH_CAL, SH_WALL, SH_AGENDA, SH_ENTRY, SH_ABOUT, SH_OTA } SheetType;
+typedef enum { SH_NONE, SH_QUICK, SH_SET, SH_CONFIRM, SH_SUM, SH_REPLY, SH_EXIT, SH_PAIR, SH_TOPICS, SH_CAL, SH_WALL, SH_AGENDA, SH_ENTRY, SH_ABOUT, SH_OTA, SH_WIFI, SH_IPHONE } SheetType;
 typedef struct { SheetType type; int i; int danger; char title[96], text[200], ok[40]; void (*fn)(void); int ni; char reply_id[384]; Src reply_src; } Sheet;
 
 typedef struct {
@@ -245,7 +247,12 @@ void asset_start(void); void asset_receive(Src src, const char *id, const char *
 void asset_key(Src src, const char *id, char *out, size_t n);
 Canvas *asset_image(const char *key);
 void asset_map_app(Src src, Src origin, const char *app, const char *id); const char *asset_app_icon(Src src, const char *app);
+const char *asset_bundled_icon(const char *app); Canvas *asset_notif_icon(const char *app, const char *icon_key);
 void music_remote_art(Src src, const char *id); void music_asset_ready(const char *key);
+void music_select(int source); void music_offline(Src src);
+void music_remote(Src, const char *, const char *, const char *, int, int, int, int);
+bool iphone_music_send(int cmd); bool iphone_music_ready(void); bool iphone_music_can(int cmd);
+bool music_can_seek(void); void music_seek(int seconds); void music_key_tick(void); void music_remote_seek(Src src, bool can);
 void music_worker_start(void); void music_publish(void);
 void compose_suspend(bool on); int compose_budget_ms(void);
 void osd_publish(const Notif *n); bool osd_install(bool enable);
