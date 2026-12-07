@@ -1,5 +1,5 @@
 #!/bin/sh
-# NXT Retro Desk 2.0 — TrimUI Brick / Brick Pro Stock.
+# NXT Retro Desk 2.1 — TrimUI Brick / Brick Pro Stock.
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 cd "$DIR" || exit 1
 export NXT_DESK_ROM=stock

@@ -9,8 +9,8 @@
 #include <pthread.h>
 #include <time.h>
 
-#define DESK_VERSION "2.1-test5"
-#define DESK_BUILD 20905
+#define DESK_VERSION "2.1"
+#define DESK_BUILD 21000
 #define DESK_STR_(x) #x
 #define DESK_STR(x) DESK_STR_(x)
 #define DESK_SESSION_ID DESK_VERSION "-" DESK_STR(DESK_BUILD)

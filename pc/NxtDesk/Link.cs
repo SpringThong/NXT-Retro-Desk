@@ -80,7 +80,7 @@ public sealed class Link : IDisposable
         return (c, r, w);
     }
 
-    JsonObject Hello() => new() { ["t"] = "hello", ["role"] = "pc", ["name"] = Environment.MachineName, ["mac"] = Mac(), ["ver"] = "2.0" };
+    JsonObject Hello() => new() { ["t"] = "hello", ["role"] = "pc", ["name"] = Environment.MachineName, ["mac"] = Mac(), ["ver"] = "2.1" };
 
     public async Task<bool> PairAsync(string ip, string code)
     {

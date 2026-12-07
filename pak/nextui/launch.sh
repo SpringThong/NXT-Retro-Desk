@@ -1,5 +1,5 @@
 #!/bin/sh
-# NXT Retro Desk 2.0 — NextUI Tools pak (Tools/tg5040/NXT Retro Desk.pak).
+# NXT Retro Desk 2.1 — NextUI Tools pak (Tools/tg5040/NXT Retro Desk.pak).
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 export PLATFORM="${PLATFORM:-tg5040}"
 export NXT_DESK_ROM=nextui

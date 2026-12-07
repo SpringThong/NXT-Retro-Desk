@@ -1,4 +1,4 @@
-# NXT Retro Desk 2.0
+# NXT Retro Desk 2.1
 
 Ứng dụng kết nối Windows / Android / iPhone với TrimUI Brick / Brick Pro. Có ba bộ cài **NX Redux**, **NextUI** và **Stock**, cập nhật OTA ngay trên máy.
 
@@ -10,11 +10,22 @@ Tác giả: **Nguyễn Xuân Thông (Spring Thông)**.
 
 | ROM | Gói trọn bộ (app Brick + EXE + APK + mã nguồn + hướng dẫn) | Thư mục trên thẻ |
 |---|---|---|
-| NX Redux | `NXT_Retro_Desk_v2.0_Full_NXRedux.zip` | `Tools/NXT Retro Desk.pak/` |
-| NextUI | `NXT_Retro_Desk_v2.0_Full_NextUI.zip` | `Tools/tg5040/NXT Retro Desk.pak/` |
-| Stock | `NXT_Retro_Desk_v2.0_Full_Stock.zip` | `Apps/Nxt_Retro_Desk/` |
+| NX Redux | `NXT_Retro_Desk_v2.1_Full_NXRedux.zip` | `Tools/NXT Retro Desk.pak/` |
+| NextUI | `NXT_Retro_Desk_v2.1_Full_NextUI.zip` | `Tools/tg5040/NXT Retro Desk.pak/` |
+| Stock | `NXT_Retro_Desk_v2.1_Full_Stock.zip` | `Apps/Nxt_Retro_Desk/` |
 
 Trong Assets còn có file cài Brick, Windows (EXE) và Android (APK) riêng.
+
+## Điểm mới 2.1
+
+- **Giữ SELECT khi đang chơi game** để xử lý banner: từ chối cuộc gọi Android kèm SMS, tắt chuông, trả lời nhanh tin nhắn, từ chối cuộc gọi iPhone (khi iOS cho phép), xong hoặc báo lại nhắc việc.
+- **Tin nhắn nhanh của bạn**: tự tạo câu bằng bàn phím Telex trên màn hình; nút **X · Từ chối + nhắn** trên màn hình cuộc gọi Android.
+- **5 mặt đồng hồ mới**: Nixie, LCD, Đồng hồ chữ, Bảng thông tin, Giờ thế giới (33 thành phố). Giây chạy mượt bằng GPU, Lật số lật thật, nền riêng cho các mặt kiểu đồ vật.
+- **Ghi chú và nhắc việc** tạo ngay trên Brick: rung, nháy đèn, báo lại 5 phút, kể cả khi đang chơi game. Giờ Brick tự chỉnh theo mạng và điện thoại.
+- **Thông tin từ điện thoại**: pin iPhone; báo thức, trạng thái sạc, cuộc gọi nhỡ từ APK 2.1. Tập trung có thêm Đếm ngược và Bấm giờ.
+- **Hình nền online tự đổi** theo thời tiết hoặc theo buổi (ảnh Wallhaven); Thời tiết có ảnh thật cho mọi tỉnh.
+- **Mục PC** tự toàn màn hình khi để yên, Tổng quan làm lại.
+- **Thông báo nhiều ngôn ngữ**: emoji, chữ Trung/Nhật/Thái xuống dòng đúng, icon app iPhone lấy từ App Store.
 
 ## Điểm mới 2.0
 
@@ -46,7 +57,7 @@ Trong Assets còn có file cài Brick, Windows (EXE) và Android (APK) riêng.
 <a id="huong-dan"></a>
 ## Hướng dẫn cho người mới
 
-Xem [hướng dẫn cài đặt và sử dụng đầy đủ](docs/HUONG_DAN_v2.0.md).
+Xem [hướng dẫn cài đặt và sử dụng đầy đủ](docs/HUONG_DAN_v2.1.md).
 
 Giải nén gói đúng ROM vào gốc thẻ nhớ. NX Redux và NextUI mở **Tools → NXT Retro Desk**; Stock mở **Apps → Nxt_Retro_Desk**. Cài EXE/APK trên thiết bị muốn ghép, cùng mạng Wi-Fi/LAN; Brick **MENU → Kết nối thiết bị** để lấy IP và mã 6 số.
 

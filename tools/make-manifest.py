@@ -6,7 +6,7 @@ Upload the ZIPs first, then commit ota/manifest.json to main (Brick 1.6+ reads i
 import hashlib, json, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-VERSION, BUILD = '2.0', 20000
+VERSION, BUILD = '2.1', 21000
 REPO = 'SpringThong/NXT-Retro-Desk'
 dist = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / 'dist')
 packages = {}

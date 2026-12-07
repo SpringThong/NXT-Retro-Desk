@@ -3,7 +3,7 @@
 """Build deterministic, directly extractable Full bundles from verified assets."""
 from pathlib import Path
 import sys,zipfile,hashlib
-out=Path(sys.argv[1]);version='2.0'
+out=Path(sys.argv[1]);version='2.1'
 def put(z,name,data,mode=0o100644):
  info=zipfile.ZipInfo(name,(2026,12,6,0,0,0));info.create_system=3;info.external_attr=mode<<16;info.compress_type=zipfile.ZIP_STORED;z.writestr(info,data)
 with zipfile.ZipFile(out/f'NXT_Retro_Desk_v{version}_Source.zip') as source:

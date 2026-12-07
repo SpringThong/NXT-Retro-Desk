@@ -37,7 +37,7 @@ const (
 	// Name shown in nRF Connect while pairing. iOS Settings never lists a
 	// BLE-only accessory, so the first pairing starts from a scanner app.
 	advName     = "NXT Desk"
-	helperBuild = "2.0-20000"
+	helperBuild = "2.1-21000"
 )
 
 type msg map[string]interface{}
