@@ -82,7 +82,7 @@ void draw_banner_at(void) {
 
 /* ---------- incoming call ---------- */
 static bool call_hidden;
-bool call_card_visible(void) { return S.call.active && !call_hidden; }
+bool call_card_visible(void) { return S.call.active && !call_hidden && S.sh.type != SH_CALLSMS; }
 void call_show(void) { call_hidden = false; dirty(); ov_kick(); }
 static bool call_command(const char *op){if(S.call.via==VIA_ANCS){cJSON *j=cJSON_CreateObject();cJSON_AddStringToObject(j,"t","call");cJSON_AddStringToObject(j,"op",op);cJSON_AddStringToObject(j,"id",S.call.id);char *json=cJSON_PrintUnformatted(j);bool ok=json&&bt_ancs_command(json);free(json);cJSON_Delete(j);return ok;}extern void link_call_action(Src,const char*,const char*,const char*);link_call_action(S.call.src,op,S.call.id,S.call.app);return true;}
 bool call_reject_now(char *msg,size_t n){
@@ -100,6 +100,7 @@ bool call_key(Key k) {
 		bool ios=S.call.src==SRC_IOS;if(S.call.via==VIA_ANCS&&!(S.call.flags&16)){toast("iPhone không cung cấp nút từ chối cho cuộc gọi này");return true;}if(!call_command("reject")){toast("Chưa gửi được lệnh tới iPhone Bluetooth");return true;}
 		call_end(1); toast(ios ? "Đã gửi yêu cầu từ chối tới iPhone" : "Đã gửi yêu cầu từ chối cuộc gọi"); return true;
 	}
+	if (k == K_X && S.call.src == SRC_AND && S.call.via != VIA_ANCS && !S.call.id[0]) { sheet_open(SH_CALLSMS); S.sh.i = 0; ov_kick(); return true; }
 	if (k == K_Y) { call_hidden = true; ov_kick(); return true; }
 	return false;
 }
@@ -123,11 +124,13 @@ void draw_call_at(void) {
 	txt_c(ui(4.4f, 700), cx, ty, t->ink, ST.priv == 2 ? "Cuộc gọi đến" : cl->from); ty += U(4.4f) * 1.35f + U(.3f);
 	txt_c(ui(1.8f, 400), cx, ty, t->mut, l); ty += U(1.8f) * 1.35f + U(.3f);
 	txt_c(ui(1.8f, 400), cx, ty, t->mut, cl->num); ty += U(1.8f) * 1.35f + U(2);
-	const char *acts[3][2] = {{"A", cl->via==VIA_ANCS?"Tắt báo Brick":"Tắt chuông"}, {"B", cl->via==VIA_ANCS&&!(cl->flags&16)?"Ẩn":"Từ chối"}, {"Y", "Ẩn"}};
-	float aw[3], tot = 0; TStyle as = ui(1.9f, 400);
-	for (int i = 0; i < 3; i++) { aw[i] = U(3.3f) + U(.7f) + text_w(as, acts[i][1]) + U(2.8f); tot += aw[i] + (i ? U(1.4f) : 0); }
+	bool sms = cl->src == SRC_AND && cl->via != VIA_ANCS && !cl->id[0];   /* phone call on Android: decline with a text */
+	const char *acts[4][2] = {{"A", cl->via==VIA_ANCS?"Tắt báo Brick":"Tắt chuông"}, {"B", cl->via==VIA_ANCS&&!(cl->flags&16)?"Ẩn":"Từ chối"}, {"X", "Từ chối + nhắn"}, {"Y", "Ẩn"}};
+	if (!sms) { acts[2][0] = acts[3][0]; acts[2][1] = acts[3][1]; }
+	int na = sms ? 4 : 3; float aw[4], tot = 0; TStyle as = ui(1.9f, 400);
+	for (int i = 0; i < na; i++) { aw[i] = U(3.3f) + U(.7f) + text_w(as, acts[i][1]) + U(2.8f); tot += aw[i] + (i ? U(1.4f) : 0); }
 	float ax = cx - tot / 2;
-	for (int i = 0; i < 3; i++) { g_rrect(c, ax, ty, aw[i], U(4.7f), U(1.2f), t->chip); float kw; keycap(ax + U(1.4f), ty + U(.8f), acts[i][0], &kw); txt(as, ax + U(1.4f) + kw + U(.7f), ty + U(1.05f), 0, t->ink, acts[i][1]); ax += aw[i] + U(1.4f); }
+	for (int i = 0; i < na; i++) { g_rrect(c, ax, ty, aw[i], U(4.7f), U(1.2f), t->chip); float kw; keycap(ax + U(1.4f), ty + U(.8f), acts[i][0], &kw); txt(as, ax + U(1.4f) + kw + U(.7f), ty + U(1.05f), 0, t->ink, acts[i][1]); ax += aw[i] + U(1.4f); }
 	ty += U(4.7f) + U(1.4f);
 	txt_c(ui(1.8f, 400), cx, ty, t->mut, cl->src == SRC_PC ? "Nghe trên PC" : "Nghe máy trên điện thoại");
 }
@@ -175,8 +178,9 @@ static const char *QR[] = {
  "Mình đang làm việc, chưa nhắn được", "Mình đang họp, lát nữa gọi lại", "Mình đang đi đường, sẽ nhắn sau", "Mình đang tập gym, xong mình trả lời nhé",
  "Mình đang về rồi", "Bạn gửi địa chỉ cho mình nhé", "Để mình xem rồi báo lại nha", "Chúc bạn một ngày tốt lành!"};
 #define QR_N ((int)(sizeof QR/sizeof *QR))
-const char *quick_reply(int i){return i>=0&&i<QR_N?QR[i]:"";}
-int quick_reply_n(void){return QR_N;}
+/* yours first (Cài đặt › Tin nhắn nhanh), then the built-in lines */
+const char *quick_reply(int i){int c=custom_reply_n();return i<0?"":i<c?custom_reply(i):i-c<QR_N?QR[i-c]:"";}
+int quick_reply_n(void){return custom_reply_n()+QR_N;}
 void notif_quick_reply(Notif *n,const char *text){link_notif_action(n->src,"reply",n->id,text,n->kind!=0);snprintf(n->replied,sizeof n->replied,"%s",text);n->read=true;n->reply_pending=true;n->reply_at=now_ms();notifs_save();}
 extern const char *WH_TOPICS[];
 typedef struct { char l[120], v[80]; } Row;
@@ -195,8 +199,9 @@ static int quick_rows(Row *r) {
 	return n;
 }
 static const char *ONOFF(int v) { return v ? "Bật" : "Tắt"; }
-#define SET_N 19
+#define SET_N 20
 static void set_row(int i, Row *r) {
+ if(i==19){snprintf(r->l,sizeof r->l,"Tin nhắn nhanh");snprintf(r->v,sizeof r->v,"%d câu của bạn ›",custom_reply_n());return;}
  if(i==18){snprintf(r->l,sizeof r->l,"Đồng bộ giờ qua mạng");snprintf(r->v,sizeof r->v,"%s ‹›",ST.tsync?"Bật":"Tắt");return;}
  if(i==17){snprintf(r->l,sizeof r->l,"Tự ẩn thanh tab khi không thao tác");if(ST.desk_idle)snprintf(r->v,sizeof r->v,"%d giây ‹›",ST.desk_idle);else snprintf(r->v,sizeof r->v,"Tắt ‹›");return;}
  if(i==15){snprintf(r->l,sizeof r->l,"Cập nhật OTA");snprintf(r->v,sizeof r->v,"Kiểm tra bản mới");return;}if(i==16){snprintf(r->l,sizeof r->l,"Thông tin / Tác giả / Donate");snprintf(r->v,sizeof r->v,"v" DESK_VERSION " · %s",desk_rom_label());return;}
@@ -207,6 +212,7 @@ static void set_row(int i, Row *r) {
 	snprintf(r->l, sizeof r->l, "%s", L[i]); snprintf(r->v, sizeof r->v, "%s ‹›", V[i]);
 }
 static void set_change(int i, int d) {
+ if(i==19){sheet_open(SH_REPLIES);S.sh.i=0;return;}
  if(i==18){ST.tsync=!ST.tsync;settings_save();toast(ST.tsync?"Giờ Brick sẽ theo giờ mạng":"Đã tắt đồng bộ giờ");dirty();return;}
  if(i==17){static const int secs[]={0,5,10,15,30,60};int k=0;for(int j=0;j<6;j++)if(secs[j]==ST.desk_idle)k=j;ST.desk_idle=secs[(k+(d>0?1:5))%6];settings_save();dirty();return;}if(i==15){sheet_open(SH_OTA);return;}if(i==16){sheet_open(SH_ABOUT);return;}if(i==0){sheet_open(SH_PAIR);return;}if(i==1){sheet_open(SH_WALL);bg_for_screen();return;}i-=2;
 	switch (i) {
@@ -323,6 +329,8 @@ static float sheet_body(float x, float y, float w, bool draw) {
 			y += foot(x, y, draw, k, 2, NULL); break;
 		}
 		case SH_REMIND: y += notes_remind_body(x, y, w, draw); break;
+		case SH_REPLIES: y += replies_body(x, y, w, draw); break;
+		case SH_CALLSMS: y += callsms_body(x, y, w, draw); break;
 		case SH_CONFIRM: {
 			H3(sh->title);
 			if (draw) text_wrap(S.cv, ui(2.3f, 400), x, y, w, 3, with_a(t->ink, .85f), sh->text);
@@ -358,8 +366,8 @@ static float sheet_body(float x, float y, float w, bool draw) {
 			Notif *n = reply_target();if(!n){H3("Thông báo đã được xóa");break;}
 			snprintf(b, sizeof b, "%s %s qua %s", n->kind == 0 ? "Trả lời" : "Nhắn lại", n->from, n->kind == 0 ? n->app : "SMS"); H3(b);
 			int first=(sh->i/6)*6;
-            for (int i=first;i<first+6&&i<QR_N;i++) y+=qi(x,y,w,draw,QR[i],NULL,i==sh->i,"reply");
-            if(draw){snprintf(b,sizeof b,"↑↓ chọn · L1/R1 đổi trang · %d/%d",sh->i+1,QR_N);txt(ui(1.7f,400),x,y,w,t->mut,b);}y+=U(2.7f);
+            for (int i=first;i<first+6&&i<quick_reply_n();i++) y+=qi(x,y,w,draw,quick_reply(i),NULL,i==sh->i,i<custom_reply_n()?"star":"reply");
+            if(draw){snprintf(b,sizeof b,"↑↓ chọn · L1/R1 đổi trang · %d/%d",sh->i+1,quick_reply_n());txt(ui(1.7f,400),x,y,w,t->mut,b);}y+=U(2.7f);
 			const char *k[][2] = {{"A", "Gửi"}, {"B", "Hủy"}};
 			y += foot(x, y, draw, k, 2, NULL); break;
 		}
@@ -502,6 +510,8 @@ void scr_sheet(void) {
 
 void key_sheet(Key k) {
  if(S.sh.type==SH_REMIND){notes_remind_key(k);return;}
+ if(S.sh.type==SH_REPLIES){replies_key(k);return;}
+ if(S.sh.type==SH_CALLSMS){callsms_key(k);return;}
  if((S.sh.type==SH_AGENDA||S.sh.type==SH_ENTRY)&&agenda_sheet_key(k))return;
  if(S.sh.type==SH_WALL){if(k==K_B){sheet_open(SH_SET);S.sh.i=1;bg_for_screen();}else key_wall(k);return;}
 	Sheet *sh = &S.sh; SheetType ty = sh->type;
@@ -511,8 +521,8 @@ void key_sheet(Key k) {
 		if(ty==SH_TOPICS&&topics_wall){sheet_open(SH_WALL);return;}sheet_close(); if (ty == SH_SUM) go(prev_sec_get(), prev_tab_get()); return;
 	}
 	if(ty==SH_OTA){ota_sheet_key(k);return;}if(ty==SH_ABOUT){if(k==K_A){sh->i=!sh->i;dirty();}return;}
-	int n = ty == SH_QUICK ? quick_rows((Row[8]){0}) : ty == SH_SET ? SET_N : ty == SH_REPLY ? QR_N : ty == SH_EXIT ? 2 : ty == SH_CAL ? CAL_N : ty == SH_PAIR ? 3 : 0;
-	if(ty==SH_REPLY&&(k==K_L1||k==K_R1)){sh->i=(sh->i+(k==K_R1?6:QR_N-6))%QR_N;dirty();return;}
+	int n = ty == SH_QUICK ? quick_rows((Row[8]){0}) : ty == SH_SET ? SET_N : ty == SH_REPLY ? quick_reply_n() : ty == SH_EXIT ? 2 : ty == SH_CAL ? CAL_N : ty == SH_PAIR ? 3 : 0;
+	if(ty==SH_REPLY&&(k==K_L1||k==K_R1)){int N=quick_reply_n();sh->i=(sh->i+(k==K_R1?6:N-6)+N)%N;dirty();return;}
 	if (n && (k == K_UP || k == K_DOWN)) { sh->i = (sh->i + (k == K_DOWN ? 1 : n - 1)) % n; dirty(); return; }
 	switch (ty) {
 		case SH_QUICK: {
@@ -549,10 +559,11 @@ void key_sheet(Key k) {
 		case SH_SUM: if (k == K_A) { sheet_close(); go(prev_sec_get(), prev_tab_get()); } break;
 		case SH_REPLY: if (k == K_A) {
 			Notif *n = reply_target();if(!n){sheet_close();toast("Thông báo không còn · chưa gửi câu trả lời");return;} char j[1400], esc[400]; int e = 0;
-			for (const char *p = QR[sh->i]; *p && e < 390; p++) { if (*p == '"' || *p == '\\') esc[e++] = '\\'; esc[e++] = *p; } esc[e] = 0;
+			const char *qr = quick_reply(sh->i);
+			for (const char *p = qr; *p && e < 390; p++) { if (*p == '"' || *p == '\\') esc[e++] = '\\'; esc[e++] = *p; } esc[e] = 0;
 			snprintf(j, sizeof j, "{\"t\":\"reply\",\"id\":\"%s\",\"text\":\"%s\",\"sms\":%d}", n->id, esc, n->kind != 0);
-			link_notif_action(n->src,"reply",n->id,QR[sh->i],n->kind!=0); snprintf(n->replied, sizeof n->replied, "%s", QR[sh->i]); n->read = true; n->reply_pending=true;n->reply_at=now_ms();
-			toast("Đang gửi qua %s: “%s”", n->kind == 0 ? n->app : "SMS", QR[sh->i]); sheet_close();
+			link_notif_action(n->src,"reply",n->id,qr,n->kind!=0); snprintf(n->replied, sizeof n->replied, "%s", qr); n->read = true; n->reply_pending=true;n->reply_at=now_ms();
+			toast("Đang gửi qua %s: “%s”", n->kind == 0 ? n->app : "SMS", qr); sheet_close();
 		} break;
 		default: break;
 	}

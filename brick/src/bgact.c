@@ -31,7 +31,6 @@ static uint32_t select_t0;
 static bool panel, select_down;
 static int sel, nitems;
 static const char *items[24];
-static char item_buf[4][96];
 #define HOLD_MS 450
 #define PANEL_IDLE_MS 9000
 
@@ -52,21 +51,26 @@ void bgact_arm(const Notif *n) {
 	armed_until = now_ms() + (act.kind == ACT_MSG ? 5500 : 10000);
 }
 
+static int nsms;   /* Android phone call: the first nsms rows are "decline + this SMS" */
 static void build_items(void) {
-	nitems = 0;
+	nitems = 0; nsms = 0;
 	if (act.kind == ACT_CALL) {
 		bool ios = S.call.src == SRC_IOS;
-		snprintf(item_buf[0], sizeof item_buf[0], "%s", ios || S.call.id[0] ? "Từ chối cuộc gọi" : "Từ chối và nhắn \"Mình đang bận, gọi lại sau nhé\"");
-		items[nitems++] = item_buf[0];
+		if (!ios && S.call.via != VIA_ANCS && !S.call.id[0]) {
+			for (int i = 0; i < call_sms_n() && nitems < 20; i++) items[nitems++] = call_sms(i);
+			nsms = nitems; items[nitems++] = "Chỉ từ chối, không nhắn";
+		} else items[nitems++] = "Từ chối cuộc gọi";
 		items[nitems++] = ios ? "Tắt báo trên Brick" : "Tắt chuông điện thoại";
 	} else if (act.kind == ACT_NOTE) { items[nitems++] = "Xong"; items[nitems++] = "Báo lại 5 phút"; }
 	else for (int i = 0; i < quick_reply_n() && nitems < 24; i++) items[nitems++] = quick_reply(i);
 }
 static void draw_panel(void) {
 	const char *title = act.from[0] ? act.from : act.app;
-	char sub[140]; snprintf(sub, sizeof sub, "%s · %s", act.app, act.kind == ACT_CALL ? "Cuộc gọi đến" : act.kind == ACT_NOTE ? "Nhắc việc" : "Chọn câu trả lời");
+	char sub[140]; snprintf(sub, sizeof sub, "%s · %s", act.app, act.kind == ACT_CALL ? (nsms ? "Cuộc gọi đến · từ chối kèm tin nhắn" : "Cuộc gọi đến") : act.kind == ACT_NOTE ? "Nhắc việc" : "Chọn câu trả lời");
 	int first = sel > 2 ? sel - 2 : 0; if (first + 5 > nitems) first = nitems > 5 ? nitems - 5 : 0;
-	osd_panel(title, sub, act.app, act.icon, items + first, nitems - first < 5 ? nitems - first : 5, sel - first, act.kind != ACT_MSG ? "↑↓ chọn · A thực hiện · B đóng" : "↑↓ chọn · A gửi · B đóng", PANEL_IDLE_MS + 500);
+	char hint[96]; snprintf(hint, sizeof hint, "↑↓ chọn%s%s · A %s · B đóng", nitems > 5 ? " " : "", "", act.kind != ACT_MSG ? "thực hiện" : "gửi");
+	if (nitems > 5) snprintf(hint, sizeof hint, "↑↓ chọn (%d/%d) · A %s · B đóng", sel + 1, nitems, act.kind != ACT_MSG ? "thực hiện" : "gửi");
+	osd_panel(title, sub, act.app, act.icon, items + first, nitems - first < 5 ? nitems - first : 5, sel - first, hint, PANEL_IDLE_MS + 500);
 }
 static void result(const char *msg) { osd_panel(msg, act.app, act.app, act.icon, NULL, 0, 0, NULL, 1800); }
 
@@ -134,6 +138,8 @@ void bgact_key(Key k) {
 	char msg[160] = "";
 	if (act.kind == ACT_CALL) {
 		if (!S.call.active) snprintf(msg, sizeof msg, "Cuộc gọi đã kết thúc");
+		else if (sel < nsms) { call_sms_choose(items[sel]); if (call_reject_now(msg, sizeof msg)) snprintf(msg, sizeof msg, "Đã từ chối và nhắn: %s", items[sel]); }
+		else if (sel == nsms && nsms) { call_sms_choose(""); call_reject_now(msg, sizeof msg); }
 		else if (sel == 0) call_reject_now(msg, sizeof msg);
 		else call_silence_now(msg, sizeof msg);
 	} else if (act.kind == ACT_NOTE) {

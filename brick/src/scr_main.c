@@ -8,7 +8,7 @@
 
 #define VX U(3.6f)
 #define VW (W_ - U(7.2f))
-static float VY(void) { return S.sec == SEC_HOME ? U(7.6f) : U(13.6f); }
+static float VY(void) { return S.sec == SEC_HOME ? U(7.6f) : S.sec == SEC_PC && S.amb ? U(6) : U(13.6f); }
 static float VH(void) { return H_ - VY() - U(3.4f); }
 static bool lgx(void) { return T()->glass && ST.glass; }
 
@@ -124,53 +124,90 @@ static void rowbar(float x, float y, float w, const char *l, const char *v, floa
 }
 static int tcol(float v, float w, float r) { return v >= r ? 2 : v >= w ? 1 : 0; }
 
+static void pc_arc(float cx, float cy, float r, float a0, float a1, float lw, uint32_t col) {
+	int n = (int)fmaxf(2, fabsf(a1 - a0) / 2.5f); float px = cx + sinf(a0 * M_PI / 180) * r, py = cy - cosf(a0 * M_PI / 180) * r;
+	for (int i = 1; i <= n; i++) { float a = (a0 + (a1 - a0) * i / n) * M_PI / 180, x = cx + sinf(a) * r, y = cy - cosf(a) * r; g_line(S.cv, px, py, x, y, lw, col); px = x; py = y; }
+	g_circle(S.cv, cx + sinf(a0 * M_PI / 180) * r, cy - cosf(a0 * M_PI / 180) * r, lw / 2, col); g_circle(S.cv, px, py, lw / 2, col);
+}
+/* 270° temperature gauge */
+static void gauge(float cx, float cy, float r, float lw, float v, float lo, float hi, uint32_t col) {
+	const Theme *t = T(); float k = (v - lo) / (hi - lo); k = k < 0 ? 0 : k > 1 ? 1 : k;
+	pc_arc(cx, cy, r, -135, 135, lw, t->trk);
+	if (v > 0 && k > .005f) { pc_arc(cx, cy, r, -135, -135 + 270 * k, lw * 1.9f, with_a(col, .16f)); pc_arc(cx, cy, r, -135, -135 + 270 * k, lw, col); }
+}
+static uint32_t tcolor(float v, float w, float r) { const Theme *t = T(); return v >= r ? t->bad : v >= w ? t->warn : t->ac; }
+static void kv(float x, float y, float w, const char *k, const char *v) {
+	const Theme *t = T(); txt(ui(1.85f, 400), x, y, w * .5f, t->mut, k); TStyle r = ui(1.95f, 600); r.flags = T_RIGHT; txt(r, x + w, y - U(.05f), 0, t->ink, v);
+}
 static void pc_overview(float x, float y, float w, float h) {
 	const Theme *t = T(); PcState *p = &S.pc; char b[160], b2[32], b3[32];
 	Canvas *sv; stale_begin(&sv);
-	float gap = U(1.5f), lw = w * .36f, rw = w - lw - gap;
-	float fh = U(1.6f) * 2 + LBH() + U(14) * .95f + U(1.2f) + LBH();
-	card(x, y, lw, fh);
-	txt(ui(1.85f, 400), x + U(2), y + U(1.6f), lw - U(4), t->mut, p->gaming ? p->game : "Màn hình nền");
-	TStyle fs = num(14); fs.lh = .95f; fs.track = -.04f; float ny = y + U(1.6f) + LBH();
+	float gap = U(1.5f), h1 = h * .40f, h2 = h * .36f, h3 = h - h1 - h2 - gap * 2;
+	/* hero: FPS now */
+	float lw = w * .36f, rw = w - lw - gap, px = x + U(2), pw = lw - U(4), yy = y + U(1.7f);
+	card(x, y, lw, h1);
+	TStyle gs = ui(2.05f, 700); float sw = 0;
+	if (p->gaming && p->sess && p->sess_t0) { snprintf(b, sizeof b, "%u phút", (now_ms() - p->sess_t0) / 60000); TStyle ss = ui(1.7f, 500); sw = text_w(ss, b) + U(1); ss.flags = T_RIGHT; txt(ss, px + pw, yy + U(.25f), 0, t->mut, b); }
+	txt(gs, px, yy, pw - sw, t->ink, p->gaming ? p->game : "Màn hình nền");
+	float sub = LBH(), avail = h1 - U(1.7f) * 2 - U(2.05f) * 1.35f - sub - U(1.2f);
+	TStyle fs = num(fminf(17, avail / CQ / .95f)); fs.lh = .95f; fs.track = -.04f;
+	float ny = y + U(1.7f) + U(2.05f) * 1.35f + U(.4f);
 	snprintf(b, sizeof b, p->gaming ? "%.0f" : "—", p->fps);
-	{ TStyle ss = ui(2.4f, 700); ss.track = .04f; float lw2 = text_w(ss, "FPS"), nw = text_w(fs, b), room = lw - U(4) - U(.8f) - lw2; if (nw > room) { float base = text_base(fs, ny); fs.px *= room / nw; ny = top_for_base(fs, base); nw = room; }
-	  bignum(fs, x + U(2), ny, t->ink, b); txt(ss, x + U(2) + nw + U(.8f), top_for_base(ss, text_base(fs, ny)), 0, t->ac, "FPS"); ny = y + U(1.6f) + LBH(); }
+	{ TStyle us = ui(2.4f, 700); us.track = .06f; float uw = text_w(us, "FPS"), nw = text_w(fs, b), room = pw - U(.8f) - uw; if (nw > room) { float base = text_base(fs, ny); fs.px *= room / nw; ny = top_for_base(fs, base); nw = room; }
+	  bignum(fs, px, ny, t->ink, b); txt(us, px + nw + U(.8f), top_for_base(us, text_base(fs, ny)), 0, t->ac, "FPS"); }
 	if (p->gaming) {
 		float so[120]; int n = p->fpsN; memcpy(so, p->fpsH, n * sizeof(float));
 		for (int i = 1; i < n; i++) { float v = so[i]; int j = i - 1; while (j >= 0 && so[j] > v) { so[j + 1] = so[j]; j--; } so[j + 1] = v; }
 		float avg = 0; for (int i = 0; i < n; i++) avg += so[i]; avg = n ? avg / n : 0;
-		snprintf(b, sizeof b, "1%% low %.0f · TB %.0f", n ? so[n / 100] : 0, avg);
+		snprintf(b, sizeof b, "1%% low %.0f · TB %.0f%s", n ? so[n / 100] : 0, avg, p->fps_target > 0 ? "" : ""); if (p->fps_target > 0) { snprintf(b2, sizeof b2, " · mục tiêu %.0f", p->fps_target); strncat(b, b2, sizeof b - strlen(b) - 1); }
 	} else if (p->last_game[0]) snprintf(b, sizeof b, "Phiên trước: %s · %d phút · TB %.0f", p->last_game, p->last_dur, p->last_avg);
 	else snprintf(b, sizeof b, "Chưa chạy game");
-	txt(ui(1.85f, 400), x + U(2), ny + U(14) * .95f + U(1.2f), lw - U(4), t->mut, b);
-	/* chart card */
-	float cx = x + lw + gap; card(cx, y, rw, fh);
-	if (p->gaming && p->fps_target > 0) snprintf(b, sizeof b, "FPS · 60 giây · mục tiêu %.0f", p->fps_target); else snprintf(b, sizeof b, "FPS · 60 giây");if(p->frame_chart)snprintf(b,sizeof b,"Frame time %.1f ms · %s · X: FPS",p->frame_ms,p->fps_source);else if(p->gaming)snprintf(b,sizeof b,"FPS · %s · X: frame time",p->fps_source);
-	txt(ui(1.85f, 400), cx + U(1.8f), y + U(1.4f), rw, t->mut, b);
-	float gx = cx + U(1.8f), gy = y + U(1.4f) + LBH() + U(.8f), gw = rw - U(3.6f), gh = y + fh - U(1.4f) - gy;
-	if (p->gaming && p->fpsN > 1) { float hi = p->fps_target > 0 ? p->fps_target * 1.25f : 0; if (hi <= 0) for (int i = 0; i < p->fpsN; i++) hi = fmaxf(hi, p->fpsH[i] * 1.12f); if(p->frame_chart){float maxms=20;for(int i=0;i<p->frameN;i++)maxms=fmaxf(maxms,p->frameH[i]*1.12f);g_chart(S.cv,gx,gy,gw,gh,p->frameH,p->frameN,120,0,maxms,t->ac2,2,16.67f,1);}else g_chart(S.cv, gx, gy, gw, gh, p->fpsH, p->fpsN, 120, 0, hi, t->ac, 2, p->fps_target, 1); }
+	txt(ui(1.85f, 400), px, y + h1 - U(1.7f) - sub, pw, t->mut, b);
+	/* chart */
+	float cx = x + lw + gap; card(cx, y, rw, h1);
+	if(p->frame_chart)snprintf(b,sizeof b,"Frame time %.1f ms · %s · X: FPS",p->frame_ms,p->fps_source);else if(p->gaming)snprintf(b,sizeof b,"FPS · 60 giây%s%s · X: frame time",p->fps_source[0]?" · ":"",p->fps_source);else snprintf(b,sizeof b,"FPS · 60 giây");
+	txt(ui(1.85f, 400), cx + U(1.8f), y + U(1.5f), rw - U(3.6f), t->mut, b);
+	float gx = cx + U(1.8f), gy = y + U(1.5f) + LBH() + U(.8f), gw = rw - U(3.6f), gh = y + h1 - U(1.5f) - gy;
+	if (p->gaming && p->fpsN > 1) { float hi = p->fps_target > 0 ? p->fps_target * 1.25f : 0; if (hi <= 0) for (int i = 0; i < p->fpsN; i++) hi = fmaxf(hi, p->fpsH[i] * 1.12f);
+		if(p->frame_chart){float maxms=20;for(int i=0;i<p->frameN;i++)maxms=fmaxf(maxms,p->frameH[i]*1.12f);g_chart(S.cv,gx,gy,gw,gh,p->frameH,p->frameN,120,0,maxms,t->ac2,2,16.67f,1);}
+		else g_chart(S.cv, gx, gy, gw, gh, p->fpsH, p->fpsN, 120, 0, hi, t->ac, 2, p->fps_target, 1); }
 	else { TStyle c = ui(1.85f, 400); c.flags = T_CENTER; txt(c, gx + gw / 2, gy + gh / 2 - LBH() / 2, gw, t->mut, p->fps_status[0]?p->fps_status:"Mở game trên PC để xem biểu đồ FPS"); }
-	y += fh + gap;
-	/* .g2 CPU / GPU */
-	float hw = (w - gap) / 2, hh = U(1.4f) * 2 + LBH() + U(7.6f) * .95f;
+	y += h1 + gap;
+	/* CPU / GPU: temperature gauge + load, clock, power */
+	float hw = (w - gap) / 2;
 	for (int i = 0; i < 2; i++) {
-		float hx = x + i * (hw + gap); card(hx, y, hw, hh);
-		float temp = i ? p->gpu_temp : p->cpu_temp, load = i ? p->gpu_load : p->cpu_load, clk = i ? p->gpu_clk : p->cpu_clk, pw = i ? p->gpu_pw : p->cpu_pw;
-		txt(ui(1.85f, 400), hx + U(1.8f), y + U(1.4f), 0, t->mut, i ? "GPU" : "CPU");
-		TStyle ns = num(7.6f); ns.lh = .95f; ns.track = -.03f; if(temp>0)snprintf(b,sizeof b,"%.0f",temp);else snprintf(b,sizeof b,"—");
-		float nw = numu(ns, hx + U(1.8f), y + U(1.4f) + LBH(), t->ink, b, "°C");
-		float mx = hx + U(1.8f) + fmaxf(nw, text_w(ui(1.85f, 400), "GPU")) + U(2), mw = hx + hw - U(1.8f) - mx, by = y + hh - U(1.4f) - U(.6f) - U(1);
-		snprintf(b, sizeof b, "Tải %.0f%%", load); txt(ui(1.85f, 400), mx, by - U(.7f) - LBH(), mw * .45f, t->mut, b);
-		snprintf(b, sizeof b, "%s GHz · %.0f W", clk>0?(i?f1s(clk,b2):(snprintf(b2,sizeof b2,"%.2f",clk),b2)):"—", pw); TStyle r = ui(1.85f, 400); r.flags = T_RIGHT; txt(r, mx + mw, by - U(.7f) - LBH(), 0, t->mut, b);
-		bar(mx, by, mw, U(1), load, tcol(temp, 75, 85));
+		float hx = x + i * (hw + gap); card(hx, y, hw, h2);
+		float temp = i ? p->gpu_temp : p->cpu_temp, load = i ? p->gpu_load : p->cpu_load, clk = i ? p->gpu_clk : p->cpu_clk, pwv = i ? p->gpu_pw : p->cpu_pw;
+		float r = fminf(h2 * .34f, U(8.6f)), gcx = hx + U(2.4f) + r, gcy = y + h2 / 2 + r * .1f;
+		gauge(gcx, gcy, r, U(1.05f), temp, 30, 100, tcolor(temp, 75, 85));
+		TStyle ns = num(r * .62f / CQ); ns.lh = 1; ns.flags |= T_CENTER; if (temp > 0) snprintf(b, sizeof b, "%.0f°", temp); else snprintf(b, sizeof b, "—");
+		bignum(ns, gcx, gcy - ns.px * .62f, t->ink, b);
+		TStyle ls = ui(1.75f, 700); ls.track = .12f; txt_c(ls, gcx, gcy + r * .42f, tcolor(temp, 75, 85), i ? "GPU" : "CPU");
+		float rx = gcx + r + U(2.8f), rwid = hx + hw - U(2) - rx, ry = y + U(1.6f);
+		const char *nm = i ? (p->gpu_name[0] ? p->gpu_name : "GPU") : (p->cpu_name[0] ? p->cpu_name : "CPU");
+		txt(ui(2.0f, 700), rx, ry, rwid, t->ink, nm); ry += U(2) * 1.35f + U(.4f);
+		float rowh = (y + h2 - U(1.6f) - ry) / 3;
+		snprintf(b, sizeof b, "%.0f%%", load); kv(rx, ry, rwid, "Tải", b); bar(rx, ry + LBH() + U(.3f), rwid, U(.9f), load, tcol(temp, 75, 85)); ry += rowh;
+		if (clk > 0) { if (i) snprintf(b, sizeof b, "%s GHz", f1s(clk, b2)); else snprintf(b, sizeof b, "%.2f GHz", clk); } else snprintf(b, sizeof b, "—");
+		kv(rx, ry + U(.3f), rwid, "Xung", b); ry += rowh;
+		snprintf(b, sizeof b, "%.0f W", pwv); kv(rx, ry, rwid, i && p->gpu_fan > 0 ? "Công suất · quạt" : "Công suất", i && p->gpu_fan > 0 ? (snprintf(b3, sizeof b3, "%.0f W · %.0f%%", pwv, p->gpu_fan), b3) : b);
 	}
-	y += hh + gap;
-	/* .br RAM / VRAM */
-	float bh = U(1.2f) * 2 + (U(2) * 1.35f + U(.7f) + U(1)) * 2 + U(.7f);
-	card(x, y, w, bh);
-	snprintf(b, sizeof b, "%s / %.0f GB", f1s(p->ram, b2), p->ram_t > 0 ? p->ram_t : 32); rowbar(x + U(1.8f), y + U(1.2f), w - U(3.6f), "RAM", b, p->ram_t > 0 ? p->ram / p->ram_t * 100 : 0, 0);
-	snprintf(b, sizeof b, "%s / %.0f GB", f1s(p->vram, b3), p->vram_t > 0 ? p->vram_t : 8); rowbar(x + U(1.8f), y + U(1.2f) + U(2) * 1.35f + U(.7f) + U(1) + U(.7f), w - U(3.6f), "VRAM", b, p->vram_t > 0 ? p->vram / p->vram_t * 100 : 0, 0);
-	stale_end(sv, x, VY(), w, y + bh - VY() + 2);
+	y += h2 + gap;
+	/* memory, network */
+	float cw = (w - gap * 3) / 4;
+	for (int k = 0; k < 4; k++) {
+		float kx = x + k * (cw + gap), kp = U(1.6f), iw = cw - kp * 2; card(kx, y, cw, h3);
+		static const char *L[4] = {"RAM", "VRAM", "Ping PC ↔ Brick", "Mạng tải xuống"};
+		txt(ui(1.8f, 400), kx + kp, y + U(1.2f), iw, t->mut, L[k]);
+		TStyle vs = num(fminf(4.4f, (h3 - U(1.2f) * 2 - LBH() - U(1.6f)) / CQ)); vs.lh = 1; float vy = y + U(1.2f) + LBH() + U(.2f);
+		if (k < 2) {
+			float used = k ? p->vram : p->ram, tot = k ? (p->vram_t > 0 ? p->vram_t : 8) : (p->ram_t > 0 ? p->ram_t : 32);
+			snprintf(b, sizeof b, "/ %.0f GB", tot); numu_fit(vs, kx + kp, vy, iw, t->ink, f1s(used, b2), b);
+			bar(kx + kp, y + h3 - U(1.3f) - U(.9f), iw, U(.9f), tot > 0 ? used / tot * 100 : 0, 0);
+		} else if (k == 2) { snprintf(b3, sizeof b3, "%.0f", p->ping); numu_fit(vs, kx + kp, vy, iw, p->ping > 60 ? t->bad : t->ink, b3, "ms"); }
+		else numu_fit(vs, kx + kp, vy, iw, t->ink, f1s(p->dn, b2), "Mbps");
+	}
+	stale_end(sv, x, y - h1 - h2 - gap * 2, w, h + 2);
 }
 
 static void pc_detail(float x, float y, float w, float h) {
@@ -287,7 +324,19 @@ static void ctl_act(const char *id) {
 
 void scr_pc(int tab) {
 	float x = VX, y = VY(), w = VW, h = VH();
-	if (tab == 0) pc_overview(x, y, w, h); else if (tab == 1) pc_detail(x, y, w, h); else pc_control(x, y, w, h);
+	if (S.amb) {   /* full screen while idle: a small header replaces the bars */
+		const Theme *t = T(); char b[96], hb[8]; time_t now = time(NULL);
+		snprintf(b, sizeof b, "%s  ·  %s", S.pc.name[0] ? S.pc.name : "PC", hm(now, hb));
+		TStyle hs = ui(1.8f, 600); hs.track = .04f; txt(hs, x + U(.4f), U(2), w, t->mut, b);
+		static const char *TN[3] = {"Tổng quan", "Chi tiết", "Điều khiển"}; TStyle rs = ui(1.7f, 500); rs.flags = T_RIGHT; txt(rs, x + w, U(2.1f), 0, with_a(t->mut, .8f), TN[tab % 3]);
+	}
+	if (tab == 0) pc_overview(x, y, w, h);
+	else {   /* detail and controls keep their natural height, centred in the space */
+		float nat = tab == 1 ? U(1.6f) * 2 + U(2.6f) * 1.15f + LBH() + U(1.2f) + (LBH() + U(4.6f) * 1.05f) * 2 + U(1) + U(1.2f) + LBH() + U(5.4f) + U(1.5f) + U(1.3f) * 2 + LBH() + U(5) * 1.05f
+		                     : U(2) * 2 + U(7) + U(1.6f) + 2 * (U(1.8f) * 1.35f - U(.4f) + U(1.6f) + U(2) * 2 + U(4.6f) + U(1) + U(2) * 1.2f + U(1.6f));
+		float dy = fmaxf(0, (h - nat) / 2);
+		if (tab == 1) pc_detail(x, y + dy, w, h - dy); else pc_control(x, y + dy, w, h - dy);
+	}
 	if (tab != 2) discon(x, y, w, h);
 }
 void key_pc(int tab, Key k) {

@@ -26,11 +26,14 @@ static void tag(float x, float y, const char *s, int cls, float *adv) {
 void clock_bg(void) {
 	switch (ST.face) {
 		case 0: { char k[760]; wall_bg_key(k, sizeof k); set_bg(k, 2); break; }
-		case 1: set_bg("rad:3b3026:17120e:28:45:72", 0); break;
-		case 2: set_bg("rad:14202f:05080d:50:30:75", 0); break;
-		case 5: set_bg("lin:050607:0a0d0f", 0); break;
-		case 7: set_bg("rad:2b1b10:060302:50:42:80", 1); break;
-		case 8: set_bg("lin:2c3034:0c0e10", 1); break;
+		/* "objects" get their own backdrop; information faces use the wallpaper */
+		case 1: set_bg("tex:walnut", 3); break;
+		case 2: set_bg("tex:slate", 3); break;
+		case 5: { char k[40]; snprintf(k, sizeof k, "tex:glow:%06x", T()->ac & 0xffffff); set_bg(k, 3); break; }
+		case 7: set_bg("tex:amber", 3); break;
+		case 8: set_bg("tex:steel", 3); break;
+		case 9: set_bg("tex:ink", 3); break;
+		case 11: set_bg("tex:night", 3); break;
 		default: { char k[760]; wall_bg_key(k, sizeof k); set_bg(k, 0); }
 	}
 }
@@ -95,7 +98,8 @@ static MusicViz viz_pending,viz_committed;
 #define viz_w viz_pending.w
 #define viz_h viz_pending.h
 #define viz_on viz_pending.on
-void desk_gpu_stage_begin(void){viz_pending.on=false;}
+void clock_plan_begin(void);void clock_plan_commit(bool);void clock_gpu_free(void);
+void desk_gpu_stage_begin(void){viz_pending.on=false;clock_plan_begin();}
 void desk_gpu_commit(bool music){viz_committed=music?viz_pending:(MusicViz){0};}
 bool desk_gpu_viz_active(void){return viz_committed.on;}
  static PTex *tbar; static Canvas *cbar; static uint32_t bar_col;
@@ -139,41 +143,34 @@ static void f1(struct tm *q) {
 	txt(ds, tx, ty, 0, 0xfff4ead6, DOW[q->tm_wday]); snprintf(b, sizeof b, "%d tháng %d", q->tm_mday, q->tm_mon + 1); txt(ds, tx, ty + U(5) * 1.05f, 0, 0xfff4ead6, b);
 	snprintf(b, sizeof b, "%d tháng %s · %s", L.d, LM[L.m - 1], year_name(L.y, b2)); txt(ui(2.3f, 400), tx, ty + U(5) * 1.05f * 2 + U(1.4f), VX + VW - tx, 0xffcbbfa8, b);
 }
-static int flip_last = -1; static uint32_t flip_t[2];
-static void flip_card(float x, float y, const char *s, uint32_t t0) {
-	Canvas *c = S.cv; float w = U(32), h = U(37), r = U(2.4f);
-	g_shadow(c, x, y, w, h, r, U(3), U(1.6f), rgba(0, 0, 0, .5f));
-	g_rrect(c, x, y, w, h, r, 0xff18232f); g_clip((int)x, (int)y, (int)w, (int)(h / 2)); g_rrect(c, x, y, w, h, r, 0xff1d2a3a); g_noclip();
-	g_fill(c, x + r, y, w - 2 * r, 1, rgba(255, 255, 255, .08f));
-	float k = t0 ? fminf(1, (now_ms() - t0) / 500.f) : 1;
-	TStyle ts = sty(F_UI, 26, 600); ts.lh = 1; ts.track = -.04f; ts.flags = T_CENTER | T_TAB;
-	float tw = text_w(ts, s); if (tw > w * .92f) ts.px *= w * .92f / tw;
-	g_clip((int)x, (int)y, (int)w, (int)h); text_draw(c, ts, x + w / 2, y + h / 2 - ts.px / 2, 0, 0xffe9eef5, s); g_noclip();
-	if (k < 1) {   /* top leaf folding down */
-		float ang = k < .4f ? k / .4f * 70 : 70 * (1 - (k - .4f) / .6f), f = cosf(ang * M_PI / 180);
-		g_fill(c, x, y, w, h / 2 * (1 - f), rgba(5, 8, 13, .9f)); g_fill(c, x, y + h / 2 * (1 - f), w, h / 2 * f * .2f, rgba(0, 0, 0, .25f * (1 - f)));
-		dirty();
-	}
-	g_fill(c, x, y + h / 2 - U(.175f), w, U(.35f), 0xff0b1118);
-}
+/* 2.1: the cards, ticks and LED digits below are drawn by the GPU every frame (clockgpu.c);
+   the software pass only draws what changes once a minute. */
+void cg_flip(float x0, float y0, float x1, float y1, float cw, float ch, float x2, float y2, float sw, float sh);
+void cg_ring(float cx, float cy, float rmid, float tw, float tl, float mw, float ml, uint32_t col);
+void cg_led(TStyle big, TStyle small, const float *x, float y0, float cw, float ch, float y1, float sw, float sh, uint32_t col);
 static void f2(struct tm *q) {
-	char b[64], hh[4], mm[4];
-	if (flip_last != q->tm_min) { if (flip_last >= 0) { flip_t[1] = now_ms(); if (q->tm_min == 0) flip_t[0] = now_ms(); } flip_last = q->tm_min; }
-	snprintf(hh, 4, "%02d", q->tm_hour); snprintf(mm, 4, "%02d", q->tm_min);
-	float tot = U(32) * 2 + U(2.6f), ch = U(37) + U(2.4f) + U(2.6f) * 1.35f, x = VX + VW / 2 - tot / 2, y = VY + VH / 2 - ch / 2;
-	flip_card(x, y, hh, flip_t[0]); flip_card(x + U(32) + U(2.6f), y, mm, flip_t[1]);
-	date_str(b, sizeof b, q); char b2[80]; snprintf(b2, sizeof b2, "%s · %02d giây", b, q->tm_sec);
-	TStyle ds = ui(2.6f, 400); ds.track = .02f; txt_c(ds, VX + VW / 2, y + U(37) + U(2.4f), 0xffb9c6d6, b2);
+	char b[96], b2[32]; Canvas *c = S.cv;
+	float cw = U(34.5f), ch = U(41), sw = U(14), sh = U(16.5f), gap = U(2.6f), sgap = U(2.4f);
+	float tot = cw * 2 + gap + sgap + sw, bh = ch + U(3) + U(2.5f) * 1.35f;
+	float x = VX + VW / 2 - tot / 2, y = VY + VH / 2 - bh / 2, r = cw * .075f, x2 = x + cw * 2 + gap + sgap, y2 = y + ch - sh;
+	g_shadow(c, x, y, cw, ch, r, U(3.2f), U(1.8f), rgba(0, 0, 0, .6f));
+	g_shadow(c, x + cw + gap, y, cw, ch, r, U(3.2f), U(1.8f), rgba(0, 0, 0, .6f));
+	g_shadow(c, x2, y2, sw, sh, sw * .075f, U(2), U(1.1f), rgba(0, 0, 0, .55f));
+	cg_flip(x, y, x + cw + gap, y, cw, ch, x2, y2, sw, sh);
+	TStyle gs = ui(1.45f, 700); gs.track = .3f; txt_c(gs, x2 + sw / 2, y2 - U(2.8f), rgba(205, 218, 232, .55f), "GIÂY");
+	if (S.amb) return;
+	Lunar L = lunar(q->tm_mday, q->tm_mon + 1, q->tm_year + 1900);
+	date_str(b2, sizeof b2, q); snprintf(b, sizeof b, "%s  ·  %d/%d âm lịch", b2, L.d, L.m);
+	TStyle ds = ui(2.5f, 400); ds.track = .02f; txt_c(ds, VX + VW / 2, y + ch + U(3), 0xffc3cfdc, b);
 }
 static void f3(struct tm *q) {
 	const Theme *t = T(); char b[64]; Canvas *c = S.cv;
 	float cx = VX + VW / 2, cy = VY + VH / 2, k = U(56) / 200;
-	for (int i = 0; i < 60; i++) {
-		float a = i * 6 * M_PI / 180, r2 = i % 5 ? 94 : 97; uint32_t col = i <= q->tm_sec ? t->ac : rgba(255, 255, 255, .14f);
-		float x0 = cx + sinf(a) * 86 * k, y0 = cy - cosf(a) * 86 * k, x1 = cx + sinf(a) * r2 * k, y1 = cy - cosf(a) * r2 * k;
-		if (i == q->tm_sec) g_line(c, x0, y0, x1, y1, (i % 5 ? 2 : 3) * k + U(.6f), with_a(t->ac, .35f));
-		g_line(c, x0, y0, x1, y1, (i % 5 ? 2 : 3) * k, col);
+	for (int i = 0; i < 60; i++) {   /* unlit ticks; the lit ones are GPU sprites */
+		float a = i * 6 * M_PI / 180, l = i % 5 ? 4 : 5.5f, w = (i % 5 ? 2 : 3) * k;
+		g_line(c, cx + sinf(a) * (90 - l) * k, cy - cosf(a) * (90 - l) * k, cx + sinf(a) * (90 + l) * k, cy - cosf(a) * (90 + l) * k, w, rgba(255, 255, 255, .13f));
 	}
+	cg_ring(cx, cy, 90 * k, 2 * k, 8 * k, 3 * k, 11 * k, t->ac);
 	TStyle ts = num(14); ts.lh = 1; ts.track = -.03f; ts.flags |= T_CENTER;
 	float th = U(14) + U(1) + U(2.4f) * 1.35f, ty = cy - th / 2;
 	snprintf(b, sizeof b, "%02d:%02d", q->tm_hour, q->tm_min); bignum(ts, cx, ty, t->ink, b);
@@ -234,23 +231,20 @@ static void f4(struct tm *q) {
 }
 static void f5(struct tm *q) {
 	const Theme *t = T(); Canvas *c = S.cv; char b[64];
-	for (float yy = VY - U(13.6f); yy < H_; yy += U(1.4f)) for (float xx = 0; xx < W_; xx += U(1.4f)) g_fill(c, xx, yy, 1.2f, 1.2f, rgba(255, 255, 255, .07f));
-	TStyle ts = sty(F_PIXEL, 22, 400); ts.lh = 1; ts.flags = T_TAB; TStyle sm = ts; sm.px *= .38f;
-	char hh[4], mm[4], ss[4]; snprintf(hh, 4, "%02d", q->tm_hour); snprintf(mm, 4, "%02d", q->tm_min); snprintf(ss, 4, "%02d", q->tm_sec);
-	float w1 = text_w(ts, hh), wc = text_w(ts, ":"), w2 = text_w(ts, mm), w3 = text_w(sm, " ") + text_w(sm, ss), tot = w1 + wc + w2 + w3;
-	float dh = U(4), th = U(22) + dh, x = VX + VW / 2 - tot / 2, y = VY + VH / 2 - th / 2;
-	Canvas *glow = cv_new(W_, (int)(U(22) * 1.3f)); float gy0 = y - U(22) * .15f;
-	if (glow) {
-		TStyle g2 = ts; text_draw(glow, g2, x, U(22) * .15f, 0, 0xffffffff, hh); text_draw(glow, g2, x + w1, U(22) * .15f, 0, q->tm_sec % 2 ? 0xffffffff : 0x40ffffff, ":"); text_draw(glow, g2, x + w1 + wc, U(22) * .15f, 0, 0xffffffff, mm);
-		g_blur(glow, (int)U(2));
-		uint8_t *mk = malloc((size_t)W_ * glow->h);
-		if (mk) { for (int i = 0; i < W_ * glow->h; i++) mk[i] = (uint8_t)R_(glow->p[i]); g_blit_mask(c, mk, W_, glow->h, 0, (int)gy0, with_a(t->ac, .8f)); free(mk); }
-		cv_free(glow);
-	}
-	txt(ts, x, y, 0, t->ac, hh); txt(ts, x + w1, y, 0, with_a(t->ac, q->tm_sec % 2 ? 1 : .25f), ":"); txt(ts, x + w1 + wc, y, 0, t->ac, mm);
-	txt(sm, x + w1 + wc + w2, top_for_base(sm, text_base(ts, y)), 0, with_a(t->ac, .8f), " "); txt(sm, x + w1 + wc + w2 + text_w(sm, " "), top_for_base(sm, text_base(ts, y)), 0, with_a(t->ac, .8f), ss);
+	for (float yy = VY - U(13.6f); yy < H_; yy += U(1.4f)) for (float xx = U(.7f); xx < W_; xx += U(1.4f)) g_fill(c, xx, yy, 1.4f, 1.4f, rgba(255, 255, 255, .05f));
+	TStyle ts = sty(F_PIXEL, 25, 400); ts.lh = 1; TStyle sm = ts; sm.px *= .4f;
+	float dw = text_w(ts, "8"), cwid = text_w(ts, ":"), sdw = text_w(sm, "8"), pad = ts.px * .16f, spad = sm.px * .2f;
+	float tot = dw * 4 + cwid + U(1.6f) + sdw * 2, x = VX + VW / 2 - tot / 2, ch = ts.px * 1.3f, sh = sm.px * 1.4f;
+	float y = VY + VH / 2 - (ch + U(4)) / 2, sy = y + ch / 2 + ts.px * .36f - sm.px * .36f - sh / 2 - sm.px * .02f;
+	/* unlit LEDs behind the digits */
+	TStyle gh = ts; gh.flags = T_TAB; float gy = top_for_base(ts, y + ch / 2 + ts.px * .36f);
+	txt(gh, x, gy, 0, with_a(t->ac, .07f), "88:88");
+	TStyle gs2 = sm; float sgy = top_for_base(sm, sy + sh / 2 + sm.px * .36f); txt(gs2, x + dw * 4 + cwid + U(1.6f), sgy, 0, with_a(t->ac, .07f), "88");
+	float xs[7] = {x - pad, x + dw - pad, x + dw * 2 - pad + (cwid - dw) / 2, x + dw * 2 + cwid - pad, x + dw * 3 + cwid - pad, x + dw * 4 + cwid + U(1.6f) - spad, x + dw * 4 + cwid + U(1.6f) + sdw - spad};
+	xs[2] = x + dw * 2 + cwid / 2 - (dw + pad * 2) / 2;   /* the colon cell is a digit cell wide; ':' is centred in it */
+	cg_led(ts, sm, xs, y, dw + pad * 2, ch, sy, sdw + spad * 2, sh, t->ac);
 	snprintf(b, sizeof b, "%s %02d.%02d.%d", DOWS[q->tm_wday], q->tm_mday, q->tm_mon + 1, q->tm_year + 1900);
-	TStyle ds = sty(F_PIXEL, 4, 400); ds.track = .1f; ds.lh = 1; txt_c(ds, VX + VW / 2, y + U(22), t->mut, b);
+	TStyle ds = sty(F_PIXEL, 4, 400); ds.track = .1f; ds.lh = 1; txt_c(ds, VX + VW / 2, y + ch + U(2.5f), with_a(t->ac, .55f), b);
 }
 static void f6(struct tm *q) {
 	const Theme *t = T(); char b[200], b2[32], d[32], hb[8];
@@ -294,7 +288,7 @@ void key_clock(Key k) {
     if(k==K_X){sheet_open(SH_AGENDA);return;}
     if(ST.face==11&&(k==K_UP||k==K_DOWN||k==K_Y)){face_world_key(k);return;}
 	if (k == K_LEFT || k == K_RIGHT || k == K_A) {
-		ST.face = (ST.face + (k == K_LEFT ? FACE_N - 1 : 1)) % FACE_N; settings_save(); flip_last = -1;
+		ST.face = (ST.face + (k == K_LEFT ? FACE_N - 1 : 1)) % FACE_N; settings_save(); face_cache_free();
 		bg_for_screen(); go(SEC_DESK, 0); toast("Đồng hồ: %s", FACES[ST.face]);
 	}
 }
@@ -581,4 +575,4 @@ void wall_show_tick(void){if(session_hidden()||now_ms()-gallery_at<(uint32_t)gal
  gallery_pick();gallery_bg();if(wallhaven_count()<12&&!wallhaven_busy()&&(!gallery_fetch||now_ms()-gallery_fetch>30000)){gallery_fetch=now_ms();wallhaven_more();}
 }
 
-void desk_gpu_free(void){music_ui_cache_free();for(int i=0;i<4;i++){tex_free(th[i]);th[i]=NULL;cv_free(ch[i]);ch[i]=NULL;}hk_built=0;tex_free(tbar);tbar=NULL;cv_free(cbar);cbar=NULL;bar_col=0;}
+void desk_gpu_free(void){clock_gpu_free();face_cache_free();music_ui_cache_free();for(int i=0;i<4;i++){tex_free(th[i]);th[i]=NULL;cv_free(ch[i]);ch[i]=NULL;}hk_built=0;tex_free(tbar);tbar=NULL;cv_free(cbar);cbar=NULL;bar_col=0;}

@@ -234,17 +234,12 @@ const char *time_sync_line(char *b, size_t n) {
 }
 
 /* ---------- the tab ---------- */
-enum { V_LIST, V_FORM, V_KEYS };
-static int view, sel, top, frow, kr, kc; static bool editing_new, shift;
+enum { V_LIST, V_FORM };
+static int view, sel, top, frow; static bool editing_new;
 static Note ed;                        /* the note in the form */
-static Telex tx; static int field;     /* keyboard: 0 task, 5 place, 6 extra */
+static int field;     /* keyboard target: 0 task, 5 place, 6 extra */
 #define FORM_N (editing_new ? 8 : 9)
 bool notes_modal(void) { return view != V_LIST; }
-
-static const char *KROW[4] = {"1234567890", "qwertyuiop", "asdfghjkl:", "zxcvbnm,.?"};
-/* bottom row: Hoa, Telex, Cách, Xóa, Xong with widths in key units */
-static const float KB_W[5] = {1.5f, 2, 3.5f, 1.5f, 1.5f};
-static int krow_n(int r) { return r < 4 ? 10 : 5; }
 
 static void open_form(Note *src) {
 	editing_new = !src; frow = 0; view = V_FORM;
@@ -255,15 +250,14 @@ static void open_form(Note *src) {
 	}
 	dirty();
 }
-static void open_keys(int f) {
-	field = f; view = V_KEYS; kr = 1; kc = 0; shift = f == 0 && !ed.task[0];
-	tx.on = ST.telex; tx.w_at = -1;
-	telex_set(&tx, f == 0 ? ed.task : f == 5 ? ed.place : ed.extra); dirty();
+static void keys_done(const char *text) {
+	char *dst = field == 0 ? ed.task : field == 5 ? ed.place : ed.extra; size_t cap = field == 0 ? sizeof ed.task : field == 5 ? sizeof ed.place : sizeof ed.extra;
+	snprintf(dst, cap, "%s", text); dirty();
 }
-static void keys_done(bool keep) {
-	if (keep) { char *dst = field == 0 ? ed.task : field == 5 ? ed.place : ed.extra; size_t cap = field == 0 ? sizeof ed.task : field == 5 ? sizeof ed.place : sizeof ed.extra; telex_get(&tx, dst, cap);
-		/* trim spaces */ size_t l = strlen(dst); while (l && dst[l - 1] == ' ') dst[--l] = 0; }
-	view = V_FORM; dirty();
+static void open_keys(int f) {
+	field = f;
+	static const char *FN[7] = {"Công việc", "", "", "", "", "Vị trí", "Ghi chú thêm"};
+	osk_open(FN[f], f == 0 ? ed.task : f == 5 ? ed.place : ed.extra, f == 0 ? "Ví dụ: Họp nhóm" : f == 5 ? "Ví dụ: Quán cà phê quận 1" : "Ví dụ: Mang laptop", f == 0 ? 120 : f == 5 ? 100 : 300, keys_done);
 }
 static void form_save(void) {
 	if (!ed.task[0]) { toast("Nhập tên công việc trước"); frow = 0; return; }
@@ -295,42 +289,6 @@ static void place_here(void) {
 	snprintf(ed.place, sizeof ed.place, "%s", p); toast("Vị trí: %s", p); dirty();
 }
 
-/* keyboard */
-static void key_type(void) {
-	if (kr < 4) {
-		uint32_t c = (uint32_t)(unsigned char)KROW[kr][kc];
-		if (shift && c >= 'a' && c <= 'z') c -= 32;
-		telex_type(&tx, c);
-		if (shift && kr > 0) shift = false;
-		return;
-	}
-	switch (kc) {
-		case 0: shift = !shift; break;
-		case 1: tx.on = !tx.on; ST.telex = tx.on; settings_save(); toast(tx.on ? "Gõ tiếng Việt (Telex): bật" : "Gõ tiếng Việt: tắt"); break;
-		case 2: telex_type(&tx, ' '); break;
-		case 3: telex_backspace(&tx); break;
-		default: keys_done(true); break;
-	}
-}
-static void key_keys(Key k) {
-	if (k == K_UP || k == K_DOWN) {
-		int nr = (kr + (k == K_DOWN ? 1 : 4)) % 5;
-		if (nr == 4) { float pos = (kc + .5f), acc = 0; int c = 0; for (int i = 0; i < 5; i++) { acc += KB_W[i]; if (pos <= acc) { c = i; break; } c = i; } kc = c; }
-		else if (kr == 4) { float acc = 0; for (int i = 0; i < kc; i++) acc += KB_W[i]; kc = (int)(acc + KB_W[kc] / 2); if (kc > 9) kc = 9; }
-		kr = nr;
-	}
-	else if (k == K_LEFT || k == K_RIGHT) { int n = krow_n(kr); kc = (kc + (k == K_RIGHT ? 1 : n - 1)) % n; }
-	else if (k == K_A) key_type();
-	else if (k == K_B) telex_backspace(&tx);
-	else if (k == K_Y) telex_type(&tx, ' ');
-	else if (k == K_X) shift = !shift;
-	else if (k == K_SELECT) { tx.on = !tx.on; ST.telex = tx.on; settings_save(); toast(tx.on ? "Gõ tiếng Việt (Telex): bật" : "Gõ tiếng Việt: tắt"); }
-	else if (k == K_L1) { if (tx.cur > 0) tx.cur--; tx.w_at = -1; }
-	else if (k == K_R1) { if (tx.cur < tx.n) tx.cur++; tx.w_at = -1; }
-	else if (k == K_START) keys_done(true);
-	else if (k == K_MENU) { keys_done(false); toast("Đã bỏ thay đổi"); }
-	dirty();
-}
 static void key_form(Key k) {
 	int n = FORM_N;
 	if (k == K_UP || k == K_DOWN) { frow = (frow + (k == K_DOWN ? 1 : n - 1)) % n; dirty(); return; }
@@ -350,7 +308,6 @@ static void key_form(Key k) {
 	dirty();
 }
 void key_notes(Key k) {
-	if (view == V_KEYS) { key_keys(k); return; }
 	if (view == V_FORM) { key_form(k); return; }
 	int n = sorted(true);
 	if ((k == K_UP || k == K_DOWN) && n) { sel = (sel + (k == K_DOWN ? 1 : n - 1)) % n; dirty(); return; }
@@ -370,8 +327,7 @@ void key_notes(Key k) {
 void notes_hints(const char *h[][2], int *n) {
 	int k = 0;
 #define H(a, b) do { h[k][0] = a; h[k][1] = b; k++; } while (0)
-	if (view == V_KEYS) { H("A", "Gõ"); H("B", "Xóa"); H("Y", "Cách"); H("X", "Hoa"); H("L1/R1", "Con trỏ"); H("SELECT", tx.on ? "Telex: bật" : "Telex: tắt"); H("START", "Xong"); H("MENU", "Bỏ"); }
-	else if (view == V_FORM) {
+	if (view == V_FORM) {
 		H("↑↓", "Chọn");
 		if (frow == 0 || frow == 6) H("A", "Nhập chữ");
 		else if (frow == 1) H("←→", "Đổi ngày");
@@ -483,46 +439,12 @@ static void scr_form(void) {
 	snprintf(nb, sizeof nb, "Brick sẽ nhắc lúc %s, %s", hm(rt, hb), dshort(rt, w));
 	txt(ui(1.75f, 400), x, y + U(.4f), W, t->mut, nb);
 }
-static void scr_keys(void) {
-	const Theme *t = T(); char pre[1600], post[1600];
-	float x = GX + U(2), W = GW - U(4), y = GY;
-	static const char *FN[7] = {"Công việc", "", "", "", "", "Vị trí", "Ghi chú thêm"};
-	txt(ui(2.0f, 600), x, y, W, t->mut, FN[field]); y += U(2.0f) * 1.35f + U(.6f);
-	/* text box with cursor; scrolls to keep the cursor visible */
-	float bh = U(2.6f) * 1.35f + U(2.2f); card_focused(x, y, W, bh, U(1.4f), true);
-	cps_to_utf8(tx.c, tx.cur, pre, sizeof pre); cps_to_utf8(tx.c + tx.cur, tx.n - tx.cur, post, sizeof post);
-	TStyle ts = ui(2.6f, 500); float room = W - U(3.2f); const char *p = pre;
-	while (*p && text_w(ts, p) > room - U(2)) { uint32_t c; int k = utf8_dec(p, &c); p += k ? k : 1; }
-	float tx0 = x + U(1.6f), pw = text_w(ts, p), ty = y + U(1.1f);
-	if (!tx.n) txt(ts, tx0 + U(.6f), ty, room, with_a(t->mut, .6f), field == 0 ? "Ví dụ: Họp nhóm" : field == 5 ? "Ví dụ: Quán cà phê quận 1" : "Ví dụ: Mang laptop");
-	else { txt(ts, tx0, ty, room, t->ink, p); if (*post && pw < room) txt(ts, tx0 + pw + U(.4f), ty, room - pw, t->ink, post); }
-	g_fill(S.cv, tx0 + pw + U(.1f), ty + U(.2f), U(.25f), U(2.6f) * 1.2f, t->ac);
-	y += bh + U(1.6f);
-	/* keys */
-	float gap = U(.7f), kw = (W - gap * 9) / 10, kh = U(5.4f);
-	for (int r = 0; r < 5; r++) {
-		float kx = x;
-		for (int c = 0; c < krow_n(r); c++) {
-			float w = r < 4 ? kw : kw * KB_W[c] + gap * (KB_W[c] - 1);
-			bool on = r == kr && c == kc; char lab[24];
-			if (r < 4) { char ch = KROW[r][c]; if (shift && ch >= 'a' && ch <= 'z') ch -= 32; lab[0] = ch; lab[1] = 0; }
-			else { static const char *B[5] = {"Hoa", "Telex", "Cách", "Xóa", "Xong"}; snprintf(lab, sizeof lab, "%s", B[c]); }
-			bool lit = (r == 4 && c == 0 && shift) || (r == 4 && c == 1 && tx.on);
-			g_rrect(S.cv, kx, y, w, kh, U(1.1f), on ? t->ac : lit ? with_a(t->ac, .35f) : r == 4 ? with_a(t->chip, 1) : t->chip);
-			if (on) focus(kx, y, w, kh, U(1.1f));
-			txt_c(ui(r < 4 ? 2.5f : 2.0f, on ? 700 : 500), kx + w / 2, y + kh / 2 - U(r < 4 ? 2.5f : 2.0f) * .68f, on ? t->acink : t->ink, lab);
-			kx += w + gap;
-		}
-		y += kh + gap;
-	}
-	txt(ui(1.65f, 400), x, y + U(.3f), W, t->mut, tx.on ? "Telex: aa=â aw=ă ee=ê oo=ô ow=ơ uw=ư dd=đ · s sắc f huyền r hỏi x ngã j nặng z bỏ dấu" : "Gõ không dấu · SELECT để bật Telex");
-}
-void scr_notes(void) { if (view == V_KEYS) scr_keys(); else if (view == V_FORM) scr_form(); else scr_list(); }
+void scr_notes(void) { if (view == V_FORM) scr_form(); else scr_list(); }
 
 #ifdef HOST
 /* host harness: L:type:<keys> (_ = space), L:due (selected note reminds now), L:osd (its in-game banner) */
 void notes_host(const char *cmd) {
-	if (!strncmp(cmd, "type:", 5) && view == V_KEYS) { for (const char *p = cmd + 5; *p; p++) telex_type(&tx, *p == '_' ? ' ' : (uint32_t)(unsigned char)*p); dirty(); return; }
+	if (!strncmp(cmd, "type:", 5)) { extern void osk_host_type(const char *); osk_host_type(cmd + 5); return; }
 	int n = sorted(true); if (!n) return; if (sel >= n) sel = n - 1; Note *c = &NT[order[sel]];
 	if (!strcmp(cmd, "due")) { c->at = time(NULL) + (time_t)c->before * 60 + 1; c->fired_for = 0; c->snooze = 0; c->done = false; save(); last_tick = 0; }
 	if (!strcmp(cmd, "osd")) {

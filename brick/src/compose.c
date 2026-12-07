@@ -49,6 +49,7 @@ static void render_ui(void) {
 	S.cv = cui; g_clear(cui, 0);
 	if (S.booting) { scr_boot(); goto measured; }
 	if (S.show) goto measured;
+ if(osk_active()){scr_osk();goto measured;}
  if(S.sh.type==SH_WALL){scr_wall();goto measured;}
 	if (S.sh.type && snap) { g_copy(cui, snap); scr_sheet(); goto measured; }
 	switch (S.sec) {
@@ -131,9 +132,10 @@ static void draw_bg(BgL *b, float a, uint32_t mod) {
 }
 static void refresh_static_layers(void) {
 	const Theme *t = T();
-	float op = S.bg_mode == 2 ? (!strcmp(t->id, "paper") ? .85f : .35f) : 1.f; char k[64];
-	snprintf(k, sizeof k, "%s|%.2f", t->id, op);
-	if (strcmp(k, shade_key)) { snprintf(shade_key, sizeof shade_key, "%s", k); Canvas *c = cv_new(SW, SH); g_clear(c, 0); draw_shade_layer(c, op); if (!t_shade) t_shade = tex_new(SW, SH); tex_upload(t_shade, c, 0, 0); cv_free(c); }
+	float op = S.bg_mode == 2 ? (!strcmp(t->id, "paper") ? .85f : .35f) : S.bg_mode == 3 ? (!strcmp(t->id, "paper") ? .06f : .22f) : 1.f; char k[64];
+	snprintf(k, sizeof k, "%s|%.2f|%d", t->id, op, S.bg_mode == 3);
+	if (strcmp(k, shade_key)) { snprintf(shade_key, sizeof shade_key, "%s", k); Canvas *c = cv_new(SW, SH); g_clear(c, 0); draw_shade_layer(c, op);
+		if (S.bg_mode == 3 && !strcmp(t->id, "paper")) g_vgrad(c, 0, 0, SW, U(17), rgba(255, 255, 255, .5f), rgba(255, 255, 255, 0));   /* dark face backdrop: keep the light theme's header readable */ if (!t_shade) t_shade = tex_new(SW, SH); tex_upload(t_shade, c, 0, 0); cv_free(c); }
 	if (strcmp(t->id, theme_key)) {
 		snprintf(theme_key, sizeof theme_key, "%s", t->id);
 		tex_free(t_theme); t_theme = NULL;
@@ -141,7 +143,7 @@ static void refresh_static_layers(void) {
 	}
 }
 static bool want_amb(void) {
-	return ST.desk_idle>0 && S.sec == SEC_DESK && !S.sh.type && !S.call.active && !S.booting && !S.show && now_ms() - S.last_input >= (uint32_t)ST.desk_idle*1000;
+	return ST.desk_idle>0 && (S.sec == SEC_DESK || (S.sec == SEC_PC && S.pc.link == 2)) && !S.sh.type && !S.call.active && !S.booting && !S.show && now_ms() - S.last_input >= (uint32_t)ST.desk_idle*1000;
 }
 /* called with the app lock held: decides what needs a software pass */
 void compose_update(void) {
@@ -171,7 +173,7 @@ void compose_frame(void) {
 			if (!bg_cur.t || tex_w(bg_cur.t) != src->w || tex_h(bg_cur.t) != src->h) { tex_free(bg_cur.t); bg_cur.t = tex_new(src->w, src->h); }
 			tex_upload(bg_cur.t, src, 0, 0); bg_cur.kb = S.bg_mode == 2 && bg_kb && ST.perf==1;
 		}
-		tex_upload(t_ui,cui,0,0);desk_gpu_commit(ui_sec==SEC_DESK&&ui_tab==2&&!ui_sheet&&!ui_show&&!S.booting);shown_sec=ui_sec;shown_tab=ui_tab; ui_ready = 0;
+		tex_upload(t_ui,cui,0,0);desk_gpu_commit(ui_sec==SEC_DESK&&ui_tab==2&&!ui_sheet&&!ui_show&&!S.booting);{extern void clock_plan_commit(bool);clock_plan_commit(ui_sec==SEC_DESK&&ui_tab==0&&!ui_sheet&&!ui_show&&!S.booting);}shown_sec=ui_sec;shown_tab=ui_tab; ui_ready = 0;
 		if (!S.sh.type && snap) { cv_free(snap); snap = NULL; }
 		render_signal();
 	}
@@ -196,7 +198,7 @@ void compose_frame(void) {
 	k = 1 - powf(1 - k, 3);   /* ease-out cubic: fast start, soft landing */
 	float slide = SW * .07f * tr_dir;   /* tabs slide in from the side they come from */
 	plat_draw(t_ui, tr ? slide * (1 - k) : 0, 0, SW, SH, tr && tr_dir ? .35f + .65f * k : 1, 0, mod);
-	if (!S.booting && !S.show && !S.sh.type && shown_sec==(int)S.sec&&shown_tab==S.tab[S.sec]) gpu_extras();
+	if (!S.booting && !S.show && !S.sh.type && shown_sec==(int)S.sec&&shown_tab==S.tab[S.sec]) { gpu_extras(); extern void clock_gpu_draw(float, float, uint32_t); clock_gpu_draw(tr ? slide * (1 - k) : 0, tr && tr_dir ? .35f + .65f * k : 1, mod); }
 	/* old scene fading out on top */
 	if (tr) {
 		float a = 1 - k;
@@ -231,13 +233,15 @@ bool compose_busy(void) {
 	extern uint32_t hint_time(void); if (n - hint_time() < 4400) return true;
 	extern bool fx_active(void); if (fx_active() || T()->overlay == 3) return true;
 	if (S.sec == SEC_DESK && ((S.tab[SEC_DESK] == 0 && ST.face == 1) || (S.tab[SEC_DESK] == 2 && S.mu.state == 1))) return true;
+	extern bool clock_gpu_busy(void); if (clock_gpu_busy()) return true;
 	return want_ui || want_chrome || want_ov || ui_ready || chrome_ready || ov_ready;
 }
 /* after the display returns from the background every texture is re-uploaded lazily; ask for fresh passes too */
 void compose_suspend(bool on) { (void)on; render_signal(); }
 int compose_budget_ms(void) {
     uint32_t n=now_ms();
-    if (n-S.last_input<1400 || (tr_t && n-tr_t<tr_ms+30) || S.banN || S.call.active || S.booting) return 16;
+    extern bool clock_gpu_animating(void);
+    if (n-S.last_input<1400 || (tr_t && n-tr_t<tr_ms+30) || S.banN || S.call.active || S.booting || clock_gpu_animating()) return 16;
     if (ST.perf==1) return 16;
     return ST.perf==2 ? 66 : 33;
 }

@@ -100,6 +100,7 @@ void exit_app(void) {
 /* ---------- hint bar contents ---------- */
 void hints_for(const char *h[][2], int *n) {
 	int k = 0;
+	if (osk_active()) { osk_hints(h, n); return; }
  if(S.sh.type==SH_WALL){h[k][0]="↑↓";h[k++][1]="Chọn hàng";h[k][0]="←→";h[k++][1]="Đổi";h[k][0]="A";h[k++][1]="Áp dụng";h[k][0]="X";h[k++][1]="Chủ đề";h[k][0]="Y";h[k++][1]="Tải thêm";h[k][0]="B";h[k++][1]="Cài đặt";*n=k;return;}
 #define H(a, b) do { h[k][0] = a; h[k][1] = b; k++; } while (0)
 	if (S.sec == SEC_HOME) { H("←→", "Chọn"); H("A", "Mở"); H("Y", "Đổi giao diện"); H("X", "Cài đặt"); H("MENU", "Bảng nhanh"); *n = k; return; }
@@ -135,9 +136,10 @@ void press(Key k) {
 	dirty();
 	if (k == K_VOLUP || k == K_VOLDN) { S.osd_vol = hw_volume(0); S.osd_t = now_ms(); ov_kick(); return; }
 	if (k == K_POWER) { S.dim = true; return; }
+	if (osk_active()) { osk_key(k); hint_show(); return; }
 	if (S.sh.type) { key_sheet(k); return; }
-	if (S.call.active && call_card_visible() && (k == K_A || k == K_B || k == K_Y) && call_key(k)) return;
-	if (S.sec == SEC_DESK && S.tab[SEC_DESK] == 6 && notes_modal() && !S.show) { key_notes(k); hint_show(); return; }
+	if (S.call.active && call_card_visible() && (k == K_A || k == K_B || k == K_X || k == K_Y) && call_key(k)) return;
+	if (S.sec == SEC_DESK && S.tab[SEC_DESK] == 6 && notes_modal() && !S.show && !S.sh.type) { key_notes(k); hint_show(); return; }
 	if ((S.shift || now_ms() < sel_arm) && (k == K_UP || k == K_DOWN)) { S.osd_vol = hw_volume(k == K_UP ? 1 : -1); S.osd_t = now_ms(); sel_arm = now_ms() + 1600; ov_kick(); return; }
 	if (k == K_SELECT) { sel_arm = now_ms() + 1600; toast("SELECT + ↑/↓ chỉnh âm lượng Brick"); return; }
 	if (k == K_MENU) { sheet_open(SH_QUICK); return; }
@@ -166,12 +168,13 @@ static void tick_second(void) {
 	}
 	static const int LIM[] = {0, 30, 120};
 	int lim = LIM[ST.dim % 3];
-	if (lim && S.sec != SEC_DESK && !S.dim && !S.call.active && !S.sh.type && now_ms() - S.last_input > (uint32_t)lim * 1000) S.dim = true;
+	if (lim && S.sec != SEC_DESK && !(S.sec == SEC_PC && S.pc.link == 2) && !S.dim && !S.call.active && !S.sh.type && now_ms() - S.last_input > (uint32_t)lim * 1000) S.dim = true;
 	if(S.sh.type==SH_WALL){const Wall *w=(S.wall_i>=0&&S.wall_i<S.wN)?&S.walls[S.wall_i]:wall_current();char k[220];snprintf(k,sizeof k,"wall:%s",w?w->id:"b:karst");set_bg(k,2);return;}
 	if (S.show || (S.sec==SEC_DESK&&S.tab[SEC_DESK]==5)) wall_show_tick();
 	/* software passes only when something visible changed */
 	if (lt.tm_sec == 0) { dirty(); chrome_kick(); }
-	else if (S.sec == SEC_DESK && ((S.tab[SEC_DESK] == 0 && (ST.face == 2 || ST.face == 3 || ST.face == 5)) || (S.tab[SEC_DESK] == 2 && S.mu.state == 1) || S.tab[SEC_DESK] == 4)) ui_kick(0);
+	/* clock seconds are GPU sprites (clockgpu.c): no software pass per second on any face */
+	else if (S.sec == SEC_DESK && ((S.tab[SEC_DESK] == 2 && S.mu.state == 1) || S.tab[SEC_DESK] == 4)) ui_kick(0);
 	else if (S.sec == SEC_PC && S.pc.link == 1) ui_kick(0);
 }
 
@@ -212,7 +215,7 @@ int main(int argc, char **argv) {
 	settings_load();S.ph[SRC_AND].bat=S.ph[SRC_IOS].bat=-1;S.ph[SRC_AND].missed=S.ph[SRC_IOS].missed=-1;extern void bt_ancs_boot(void);bt_ancs_boot();
 	int w = 1024, h = 768; if (plat_init(&w, &h)) return 1;
 	S.cv = cv_new(w, h);
-	theme_apply(); hw_init(); walls_scan(); notifs_load(); focus_load(); notes_load(); weather_init(); asset_start(); music_worker_start(); link_start();
+	theme_apply(); hw_init(); walls_scan(); notifs_load(); focus_load(); notes_load(); replies_load(); weather_init(); asset_start(); music_worker_start(); link_start();
 	S.booting = true; boot_end = now_ms() + 1400; S.last_input = now_ms(); S.lens_sec = -1;
 	compose_init();
 	uint32_t last = now_ms(); static Key pend[32];static uint32_t queued_at[32]; int pn = 0;

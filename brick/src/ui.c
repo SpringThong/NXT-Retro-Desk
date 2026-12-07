@@ -182,8 +182,38 @@ static BgC BC[4];
 static char req_key[220], req_full[220]; static int req_mode; static volatile int req_pending;
 typedef struct {char key[220],full[220],file[600];int mode,glass,serial,w,h;const Theme *theme;Canvas *source;} BgJob;
 static int bg_serial,bg_busy;
+/* 2.1: procedural backdrops for the clock faces that are "objects" (tex:<name>), with grain against banding */
+static uint32_t hsh(uint32_t x, uint32_t y) { uint32_t h = x * 73856093u ^ y * 19349663u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; return h; }
+static Canvas *bg_tex(const char *name, int w, int h) {
+	Canvas *c = cv_new(w, h); if (!c) return NULL;
+	uint32_t in = 0xff1e2a36, out = 0xff070a0e, glow = 0; float cx = .5f, cy = .4f, reach = .95f; int kind = 0;
+	if (!strcmp(name, "walnut")) { in = 0xff3d2b1d; out = 0xff0d0805; cy = .45f; kind = 1; }
+	else if (!strcmp(name, "amber")) { in = 0xff3a2416; out = 0xff070403; cy = .42f; kind = 1; }
+	else if (!strcmp(name, "steel")) { in = 0xff2b3537; out = 0xff0a0e0f; kind = 2; }
+	else if (!strcmp(name, "ink")) { in = 0xff17191e; out = 0xff050607; }
+	else if (!strcmp(name, "night")) { kind = 3; }
+	else if (!strncmp(name, "glow:", 5)) { unsigned v = 0; sscanf(name + 5, "%x", &v); in = 0xff0b0b0c; out = 0xff030303; glow = 0xff000000 | v; cy = .48f; }
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		float fx = (float)x / w, fy = (float)y / h, d = hypotf((fx - cx) * 1.25f, fy - cy) / reach; if (d > 1) d = 1;
+		uint32_t col;
+		if (kind == 3) {   /* night sky: indigo to near black, a violet glow low on the horizon */
+			col = mixc(0xff0e1c40, 0xff04070f, fy); float hz = fmaxf(0, 1 - fabsf(fy - .92f) / .25f); col = mixc(col, 0xff2a1f4a, hz * .35f);
+		} else col = mixc(in, out, d * d * (3 - 2 * d));
+		if (glow) col = mixc(col, glow, .13f * fmaxf(0, 1 - d * 1.6f));
+		int g = (int)(hsh(x, y) & 7) - 3;
+		if (kind == 1) g += (int)(3 * sinf(fy * 140 + 6 * sinf(fx * 3.1f + fy * 9)) + 2 * sinf(fy * 410 + fx * 7));   /* wood grain */
+		if (kind == 2) g += (int)((hsh(0, y) & 7) - 3);                                                            /* brushed metal */
+		int r = R_(col) + g, gg = (col >> 8 & 255) + g, b = (col & 255) + g;
+		c->p[y * w + x] = argb(255, r < 0 ? 0 : r > 255 ? 255 : r, gg < 0 ? 0 : gg > 255 ? 255 : gg, b < 0 ? 0 : b > 255 ? 255 : b);
+	}
+	if (kind == 3) for (int i = 0; i < 260; i++) {   /* stars */
+		uint32_t hh = hsh(i, 977); float x = (float)(hh % (unsigned)w), y = (float)((hh >> 11) % (unsigned)(h * 7 / 10)), a = .25f + (hh >> 24) / 255.f * .6f;
+		g_circle(c, x, y, (hh & 3) == 0 ? 1.3f : .8f, rgba(220, 230, 255, a * (1 - y / h)));
+	}
+	return c;
+}
 static void *bg_worker(void *arg) {
-    BgJob *j=arg;Canvas *src=j->source?j->source:img_load(j->file,1280);
+    BgJob *j=arg;Canvas *src=j->source?j->source:!strncmp(j->key,"tex:",4)?bg_tex(j->key+4,j->w,j->h):img_load(j->file,1280);
     if(!src){src=cv_new(j->w,j->h);if(src)g_clear(src,j->theme->pg);}
     BgC e={0};const Theme *t=j->theme;
     if(src){e.bg=img_fit_hq(src,j->w,j->h,1.04f);
