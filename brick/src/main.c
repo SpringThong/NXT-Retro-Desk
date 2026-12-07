@@ -111,7 +111,7 @@ void hints_for(const char *h[][2], int *n) {
 	} else if(S.sec==SEC_NOTIF){if(notif_multi_active()){H("↑↓","Di chuyển");H("A","Chọn/bỏ");H("X","Chọn tất cả");H("Y","Xóa đã chọn");H("B","Hủy chọn");*n=k;return;}H("↑↓","Chọn");H("A","Trả lời");H("X","Chọn nhiều");H("Y","Xóa");H("L1/R1","Lọc nguồn");}
 	else if (S.tab[SEC_DESK] == 6) { int m = 0; notes_hints(h, &m); *n = m; return; }
 	else switch (S.tab[SEC_DESK]) {
-		case 0: H("←→", "Đổi đồng hồ"); H("X", "Google Calendar"); break;
+		case 0: H("←→", "Đổi đồng hồ"); if (ST.face == 11) { H("↑↓", "Chọn ô"); H("Y", "Đổi thành phố"); } H("X", "Google Calendar"); break;
 		case 1: H("←→", "Thành phố"); H("A", "Làm mới"); break;
 		case 2: H("A", "Phát/Dừng"); H("←→", "Đổi bài · giữ: tua"); H("↑↓", "Âm lượng"); H("X", "Nguồn"); break;
 		case 5: H("A", "Toàn màn hình"); H("←→", "Đổi ảnh"); H("↑↓", "Thời gian"); H("X", "Chủ đề"); H("Y", "Tải ảnh"); break;

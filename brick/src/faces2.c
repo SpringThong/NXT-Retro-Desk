@@ -314,8 +314,13 @@ void face_info(struct tm *q) {
 }
 
 /* ======================= World clock ======================= */
-typedef struct { const char *name, *country; int off_min; int dst; } WCity;   /* dst: 0 none, 1 EU, 2 US, 3 AU */
-static const WCity WC[] = {{"Tokyo", "Nhật Bản", 540, 0}, {"London", "Anh", 0, 1}, {"New York", "Mỹ", -300, 2}, {"Sydney", "Úc", 600, 3}, {"Paris", "Pháp", 60, 1}, {"Seoul", "Hàn Quốc", 540, 0}, {"Los Angeles", "Mỹ", -480, 2}, {"Singapore", "Singapore", 480, 0}};
+typedef struct { const char *name, *country; int off_min; int dst; } WCity;   /* dst: 0 none, 1 EU, 2 US/Canada, 3 AU, 4 NZ */
+/* the first eight keep their 2.1 Test 1 order: saved slots stay the same */
+static const WCity WC[] = {{"Tokyo", "Nhật Bản", 540, 0}, {"London", "Anh", 0, 1}, {"New York", "Mỹ", -300, 2}, {"Sydney", "Úc", 600, 3}, {"Paris", "Pháp", 60, 1}, {"Seoul", "Hàn Quốc", 540, 0}, {"Los Angeles", "Mỹ", -480, 2}, {"Singapore", "Singapore", 480, 0},
+	{"Bangkok", "Thái Lan", 420, 0}, {"Jakarta", "Indonesia", 420, 0}, {"Kuala Lumpur", "Malaysia", 480, 0}, {"Manila", "Philippines", 480, 0}, {"Bắc Kinh", "Trung Quốc", 480, 0}, {"Hồng Kông", "Trung Quốc", 480, 0}, {"Đài Bắc", "Đài Loan", 480, 0},
+	{"New Delhi", "Ấn Độ", 330, 0}, {"Dubai", "UAE", 240, 0}, {"Moscow", "Nga", 180, 0}, {"Istanbul", "Thổ Nhĩ Kỳ", 180, 0}, {"Berlin", "Đức", 60, 1}, {"Madrid", "Tây Ban Nha", 60, 1}, {"Rome", "Ý", 60, 1}, {"Amsterdam", "Hà Lan", 60, 1},
+	{"Johannesburg", "Nam Phi", 120, 0}, {"São Paulo", "Brazil", -180, 0}, {"Toronto", "Canada", -300, 2}, {"Chicago", "Mỹ", -360, 2}, {"Denver", "Mỹ", -420, 2}, {"Vancouver", "Canada", -480, 2}, {"Mexico City", "Mexico", -360, 0},
+	{"Honolulu", "Mỹ (Hawaii)", -600, 0}, {"Melbourne", "Úc", 600, 3}, {"Auckland", "New Zealand", 720, 4}};
 static const int WC_N = sizeof WC / sizeof *WC;
 static int dow_of(int y, int m, int d) { static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4}; if (m < 3) y--; return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7; }
 static int nth_sunday(int y, int m, int n) { int first = 1 + (7 - dow_of(y, m, 1)) % 7; return first + 7 * (n - 1); }
@@ -326,6 +331,7 @@ static int city_offset(const WCity *c, time_t now) {
 	if (c->dst == 1) dst = now >= utc_of(y, 3, last_sunday(y, 3, 31), 1) && now < utc_of(y, 10, last_sunday(y, 10, 31), 1);
 	else if (c->dst == 2) { int std = c->off_min / 60; dst = now >= utc_of(y, 3, nth_sunday(y, 3, 2), 2 - std) && now < utc_of(y, 11, nth_sunday(y, 11, 1), 1 - std); }
 	else if (c->dst == 3) dst = !(now >= utc_of(y, 4, nth_sunday(y, 4, 1), 2 - 11) && now < utc_of(y, 10, nth_sunday(y, 10, 1), 2 - 10));
+	else if (c->dst == 4) dst = !(now >= utc_of(y, 4, nth_sunday(y, 4, 1), 3 - 13) && now < utc_of(y, 9, last_sunday(y, 9, 30), 2 - 12));
 	return c->off_min + (dst ? 60 : 0);
 }
 void cg_secs(TStyle st, float x0, float x1, float y, float cw, float ch, uint32_t col, int face);
@@ -387,16 +393,59 @@ void face_world(struct tm *q) {
 		int diff = off - local_off;
 		if (!diff) snprintf(o, sizeof o, "cùng giờ"); else if (diff % 60) snprintf(o, sizeof o, "%+d giờ %d phút", diff / 60, abs(diff % 60)); else snprintf(o, sizeof o, "%+d giờ", diff / 60);
 		snprintf(b, sizeof b, "%s · %s, %s", c->country, dd == 0 ? "hôm nay" : dd > 0 ? "ngày mai" : "hôm qua", o);
-		txt(ui(1.75f, 400), tx, ry + U(1.8f) + U(5.8f) + U(.9f), tr - tx, dd == 0 ? MUT : 0xffffc06a, b);
+		float tagw = 0;
+		if (sel && !S.amb) { TStyle gs = ui(1.5f, 700); const char *tg = "Y · ĐỔI"; tagw = text_w(gs, tg) + U(2); float gy = ry + U(1.8f) + U(5.8f) + U(.8f);
+			g_rrect(S.cv, tr - tagw, gy, tagw, U(1.5f) * 1.35f + U(.5f), U(.9f), with_a(t->ac, .25f)); txt(gs, tr - tagw + U(1), gy + U(.25f), 0, t->ac, tg); tagw += U(1); }
+		txt(ui(1.75f, 400), tx, ry + U(1.8f) + U(5.8f) + U(.9f), tr - tx - tagw, dd == 0 ? MUT : 0xffffc06a, b);
 		day_bar(tx, ry + rh - U(3.4f), tr - tx, U(1.1f), ct.tm_hour, ct.tm_min);
 	}
 }
 const char *face_world_city(int slot) { return WC[ST.wc[slot] % WC_N].name; }
+/* Y on the world clock: a list of cities, east to west, with their time now */
+static int ord[64], ordn;
+static void city_order(void) {
+	time_t now = time(NULL); ordn = 0; for (int i = 0; i < WC_N && i < 64; i++) ord[ordn++] = i;
+	for (int i = 1; i < ordn; i++) { int v = ord[i], ov = city_offset(&WC[v], now), j = i - 1; while (j >= 0 && city_offset(&WC[ord[j]], now) < ov) { ord[j + 1] = ord[j]; j--; } ord[j + 1] = v; }
+}
 void face_world_key(Key k) {
 	if (k == K_UP || k == K_DOWN) { ST.wc_sel = (ST.wc_sel + (k == K_DOWN ? 1 : 2)) % 3; dirty(); return; }
 	if (k == K_Y) {
-		int s = ST.wc_sel % 3, next = ST.wc[s];
-		for (int tries = 0; tries < WC_N; tries++) { next = (next + 1) % WC_N; if (next != ST.wc[(s + 1) % 3] && next != ST.wc[(s + 2) % 3]) break; }
-		ST.wc[s] = next; settings_save(); toast("Ô %d: %s", s + 1, WC[next].name); dirty();
+		city_order(); sheet_open(SH_CITY); S.sh.i = 0;
+		for (int i = 0; i < ordn; i++) if (ord[i] == ST.wc[ST.wc_sel % 3] % WC_N) S.sh.i = i;
 	}
+}
+float world_city_body(float x, float y, float w, bool draw) {
+	const Theme *t = T(); float y0 = y; char b[96], o[48]; time_t now = time(NULL); int slot = ST.wc_sel % 3;
+	struct tm lt; localtime_r(&now, &lt); int local_off = (int)(lt.tm_gmtoff / 60);
+	if (!ordn) city_order();
+	snprintf(b, sizeof b, "Thành phố cho ô %d", slot + 1); if (draw) txt(ui(3, 600), x, y, w, t->ink, b); y += U(3) * 1.35f + U(1);
+	int vis = 7, first = S.sh.i - 3; if (first > ordn - vis) first = ordn - vis; if (first < 0) first = 0;
+	float rh = U(2.1f) * 1.35f + U(1.4f);
+	for (int r = first; r < ordn && r < first + vis; r++) {
+		const WCity *c = &WC[ord[r]]; bool on = r == S.sh.i; int other = -1;
+		for (int k = 0; k < 3; k++) if (k != slot && ST.wc[k] % WC_N == ord[r]) other = k;
+		if (draw) {
+			g_rrect(S.cv, x, y, w, rh, U(1.2f), on ? with_a(t->ac, .22f) : t->chip); if (on) focus(x, y, w, rh, U(1.2f));
+			float nx = x + U(1.6f); nx += txt(ui(2.1f, 700), nx, y + U(.7f), w * .42f, t->ink, c->name) + U(1);
+			snprintf(o, sizeof o, "%s%s", c->country, other >= 0 ? (other == 0 ? " · đang ở ô 1" : other == 1 ? " · đang ở ô 2" : " · đang ở ô 3") : "");
+			txt(ui(1.7f, 400), nx, y + U(1.05f), w * .62f - (nx - x), other >= 0 ? t->warn : t->mut, o);
+			int off = city_offset(c, now), diff = off - local_off; time_t ts = now + off * 60; struct tm ct; gmtime_r(&ts, &ct);
+			if (!diff) snprintf(o, sizeof o, "cùng giờ"); else if (diff % 60) snprintf(o, sizeof o, "%+d:%02d", diff / 60, abs(diff % 60)); else snprintf(o, sizeof o, "%+d giờ", diff / 60);
+			snprintf(b, sizeof b, "%02d:%02d  ·  %s", ct.tm_hour, ct.tm_min, o); TStyle rs = ui(2.0f, 500); rs.flags = T_RIGHT; txt(rs, x + w - U(1.6f), y + U(.8f), 0, t->ink, b);
+		}
+		y += rh + U(.5f);
+	}
+	if (draw) { snprintf(b, sizeof b, "↑↓ chọn · L1/R1 trang · A đặt vào ô %d · B quay lại · %d/%d", slot + 1, S.sh.i + 1, ordn); txt(ui(1.7f, 400), x, y + U(.4f), w, t->mut, b); }
+	y += U(3);
+	return y - y0;
+}
+void world_city_key(Key k) {
+	if (!ordn) city_order();
+	if (k == K_UP || k == K_DOWN) { S.sh.i = (S.sh.i + (k == K_DOWN ? 1 : ordn - 1)) % ordn; dirty(); return; }
+	if (k == K_L1 || k == K_R1) { S.sh.i += k == K_R1 ? 7 : -7; if (S.sh.i < 0) S.sh.i = 0; if (S.sh.i >= ordn) S.sh.i = ordn - 1; dirty(); return; }
+	if (k == K_B) { sheet_close(); return; }
+	if (k != K_A) return;
+	int slot = ST.wc_sel % 3, pick = ord[S.sh.i];
+	for (int j = 0; j < 3; j++) if (j != slot && ST.wc[j] % WC_N == pick) ST.wc[j] = ST.wc[slot];   /* already shown elsewhere: swap */
+	ST.wc[slot] = pick; settings_save(); sheet_close(); toast("Ô %d: %s", slot + 1, WC[pick].name); dirty();
 }

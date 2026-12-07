@@ -9,8 +9,8 @@
 #include <pthread.h>
 #include <time.h>
 
-#define DESK_VERSION "2.1-test2"
-#define DESK_BUILD 20902
+#define DESK_VERSION "2.1-test3"
+#define DESK_BUILD 20903
 #define DESK_STR_(x) #x
 #define DESK_STR(x) DESK_STR_(x)
 #define DESK_SESSION_ID DESK_VERSION "-" DESK_STR(DESK_BUILD)
@@ -106,7 +106,7 @@ typedef struct { char id[200], name[96], src[96], path[400]; int kind,topic; /* 
 
 /* ---------------- app ---------------- */
 typedef enum { SEC_HOME, SEC_PC, SEC_NOTIF, SEC_DESK } Sec;
-typedef enum { SH_NONE, SH_QUICK, SH_SET, SH_CONFIRM, SH_SUM, SH_REPLY, SH_EXIT, SH_PAIR, SH_TOPICS, SH_CAL, SH_WALL, SH_AGENDA, SH_ENTRY, SH_ABOUT, SH_OTA, SH_WIFI, SH_IPHONE, SH_REMIND, SH_REPLIES, SH_CALLSMS } SheetType;
+typedef enum { SH_NONE, SH_QUICK, SH_SET, SH_CONFIRM, SH_SUM, SH_REPLY, SH_EXIT, SH_PAIR, SH_TOPICS, SH_CAL, SH_WALL, SH_AGENDA, SH_ENTRY, SH_ABOUT, SH_OTA, SH_WIFI, SH_IPHONE, SH_REMIND, SH_REPLIES, SH_CALLSMS, SH_CITY } SheetType;
 typedef struct { SheetType type; int i; int danger; char title[96], text[200], ok[40]; void (*fn)(void); int ni; char reply_id[384]; Src reply_src; } Sheet;
 
 typedef struct {
@@ -211,7 +211,7 @@ bool music_peek(Src src, char *title, size_t n, char *artist, size_t m, int *sta
 time_t phone_next_alarm(void);
 int missed_calls(Src s, char *who, size_t n, time_t *at);   /* 2.1: per phone; -1 = phone not connected */
 void face_nixie(struct tm *q); void face_lcd(struct tm *q); void face_words(struct tm *q); void face_info(struct tm *q); void face_world(struct tm *q);
-void face_world_key(Key k); void face_cache_free(void);
+void face_world_key(Key k); float world_city_body(float x, float y, float w, bool draw); void world_city_key(Key k); void face_cache_free(void);
 /* notes.c (2.1) */
 /* osk.c (2.1): on-screen keyboard with Telex */
 void osk_open(const char *title, const char *text, const char *placeholder, int max, void (*done)(const char *)); bool osk_active(void); void osk_key(Key k); void osk_hints(const char *h[][2], int *n); void scr_osk(void);

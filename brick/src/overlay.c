@@ -331,6 +331,7 @@ static float sheet_body(float x, float y, float w, bool draw) {
 		case SH_REMIND: y += notes_remind_body(x, y, w, draw); break;
 		case SH_REPLIES: y += replies_body(x, y, w, draw); break;
 		case SH_CALLSMS: y += callsms_body(x, y, w, draw); break;
+		case SH_CITY: y += world_city_body(x, y, w, draw); break;
 		case SH_CONFIRM: {
 			H3(sh->title);
 			if (draw) text_wrap(S.cv, ui(2.3f, 400), x, y, w, 3, with_a(t->ink, .85f), sh->text);
@@ -512,6 +513,7 @@ void key_sheet(Key k) {
  if(S.sh.type==SH_REMIND){notes_remind_key(k);return;}
  if(S.sh.type==SH_REPLIES){replies_key(k);return;}
  if(S.sh.type==SH_CALLSMS){callsms_key(k);return;}
+ if(S.sh.type==SH_CITY){world_city_key(k);return;}
  if((S.sh.type==SH_AGENDA||S.sh.type==SH_ENTRY)&&agenda_sheet_key(k))return;
  if(S.sh.type==SH_WALL){if(k==K_B){sheet_open(SH_SET);S.sh.i=1;bg_for_screen();}else key_wall(k);return;}
 	Sheet *sh = &S.sh; SheetType ty = sh->type;
