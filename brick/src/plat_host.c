@@ -105,6 +105,10 @@ int host_script_step(void) {
             else bgact_key(!strcmp(arg,"up")?K_UP:!strcmp(arg,"down")?K_DOWN:!strcmp(arg,"a")?K_A:K_B);
             app_unlock();break;}
         case 'L': {app_lock();extern void notes_host(const char*);notes_host(arg);app_unlock();break;}
+        case 'U': {   /* U:app|from|text — a notification with any text (spaces as _) */
+            char b[600];snprintf(b,sizeof b,"%s",arg);for(char *q=b;*q;q++)if(*q=='_')*q=' ';
+            char *f=strchr(b,'|'),*t=f?strchr(f+1,'|'):NULL;if(f&&t){*f++=0;*t++=0;static int u;char id[16];snprintf(id,sizeof id,"u%d",++u);app_lock();notif_push(SRC_AND,b,f,t,id,true);app_unlock();}
+            break;}
         case 'Q': return 0;
 	}
 	return 1;

@@ -6,7 +6,7 @@ NXT Retro Desk v1.0 — third-party components in the Brick package
 - SDL2 (shared, provided by the firmware) — zlib license.
 - cJSON — MIT, see cJSON-MIT.txt.
 - cacert.pem — Mozilla CA certificate bundle, MPL-2.0 (https://www.mozilla.org/MPL/2.0/).
-- Fonts: Plus Jakarta Sans, Fraunces, Chakra Petch, Exo 2, Noto Sans CJK, Noto Sans Thai, Noto Sans Symbols 2 — SIL Open Font License 1.1; GNU Unifont — GPL-2.0+ with font embedding exception. See fonts/.
+- Fonts: Plus Jakarta Sans, Fraunces, Chakra Petch, Exo 2, Noto Sans CJK, Noto Sans Thai, Noto Sans Symbols 2, Noto Emoji — SIL Open Font License 1.1; GNU Unifont — GPL-2.0+ with font embedding exception. See fonts/.
 - Weather data: Open-Meteo (https://open-meteo.com), CC BY 4.0, free for non-commercial use.
 - Wallpapers downloaded from Wallhaven (https://wallhaven.cc) remain the property of their uploaders; only SFW images are requested.
 

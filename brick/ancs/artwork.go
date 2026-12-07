@@ -58,8 +58,19 @@ func fetchSmall(ctx context.Context, client *http.Client, u string, limit int64)
 	}
 	return b, e
 }
-func iconPNG(ctx context.Context, client *http.Client, bundle string) ([]byte, error) {
-	b, e := fetchSmall(ctx, client, "https://itunes.apple.com/lookup?country=vn&bundleId="+url.QueryEscape(bundle), 512<<10)
+
+// 2.1: apps missing from the Vietnamese App Store (regional apps, LINE/Kakao
+// variants) are looked up in the US store before giving up.
+func iconPNG(ctx context.Context, client *http.Client, bundle string) (b []byte, e error) {
+	for _, country := range []string{"vn", "us"} {
+		if b, e = iconPNGIn(ctx, client, bundle, country); e == nil {
+			return b, nil
+		}
+	}
+	return nil, e
+}
+func iconPNGIn(ctx context.Context, client *http.Client, bundle, country string) ([]byte, error) {
+	b, e := fetchSmall(ctx, client, "https://itunes.apple.com/lookup?country="+country+"&bundleId="+url.QueryEscape(bundle), 512<<10)
 	if e != nil {
 		return nil, e
 	}
