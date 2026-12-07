@@ -1,22 +1,22 @@
 {
   "schema": 1,
-  "version": "2.0",
-  "build": 20000,
+  "version": "2.1",
+  "build": 21000,
   "packages": {
     "nxredux": {
-      "url": "https://github.com/SpringThong/NXT-Retro-Desk/releases/download/v2.0/NXT_Retro_Desk_v2.0_NXRedux.zip",
-      "sha256": "2c0dadc86a24ad3622f90fe0b081f670838c09760d7429df8e382a0bb277db1a",
-      "size": 23682320
+      "url": "https://github.com/SpringThong/NXT-Retro-Desk/releases/download/v2.1/NXT_Retro_Desk_v2.1_NXRedux.zip",
+      "sha256": "369d4ca32168c32e97ad14d1a0becd5cc38611e5078798cb47c285ff86c784c4",
+      "size": 25028299
     },
     "nextui": {
-      "url": "https://github.com/SpringThong/NXT-Retro-Desk/releases/download/v2.0/NXT_Retro_Desk_v2.0_NextUI.zip",
-      "sha256": "201c4437aefdb10d59e07d8e2b26119bc2fec3ce2f5413de1bf1a470ad3152bc",
-      "size": 23683982
+      "url": "https://github.com/SpringThong/NXT-Retro-Desk/releases/download/v2.1/NXT_Retro_Desk_v2.1_NextUI.zip",
+      "sha256": "90011f285cce51a9f426cbf9231c3a9fcffcb31e01c37a3f7f8ea027a029821e",
+      "size": 25029988
     },
     "stock": {
-      "url": "https://github.com/SpringThong/NXT-Retro-Desk/releases/download/v2.0/NXT_Retro_Desk_v2.0_Stock.zip",
-      "sha256": "8bd31e56230c2551b39f6d8089f5264c4872d63d79694c1bae821f6310190b9f",
-      "size": 23662142
+      "url": "https://github.com/SpringThong/NXT-Retro-Desk/releases/download/v2.1/NXT_Retro_Desk_v2.1_Stock.zip",
+      "sha256": "d7a2793a4f009d4b08a993e96d1d1dd7e743039932d363d2336f36504480f069",
+      "size": 25008100
     }
   }
 }
