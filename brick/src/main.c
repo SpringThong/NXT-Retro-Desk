@@ -161,6 +161,7 @@ void press(Key k) {
 static void tick_second(void) {
 	static time_t last; time_t t = time(NULL); if (t == last) return; last = t;
 	struct tm lt; localtime_r(&t, &lt);
+	{ extern int photopool_poll(void); if (photopool_poll() && !S.sh.type) bg_for_screen(); }   /* new online photos: show them */
 	if (lt.tm_sec == 0) {
 		if (ST.th == 2) theme_apply();
 		if (lt.tm_min == 0) bg_for_screen();   /* weather photo rotates every hour */

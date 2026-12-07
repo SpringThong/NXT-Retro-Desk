@@ -272,16 +272,17 @@ void weather_init(void) {
 static int imgext(const char *n);
 /* Real photographs that match the current sky (condition + time of day), fetched from Wallhaven (SFW, top-rated),
  * five per condition, kept in weather_bg/<condition>/ and rotated every hour. Built-in scenes are the offline fallback. */
+/* Wallhaven matches short tag-like queries; long phrases return nothing (2.1 Test 3 fix) */
 static const struct {const char *k,*q,*n;} WXQ[]={
- {"clear-day","clear blue sky daylight landscape photography","trời quang"},{"dawn","sunrise landscape photography","bình minh"},{"dusk","sunset landscape photography","hoàng hôn"},
- {"night","night sky landscape photography","đêm quang"},{"cloud-day","cloudy sky daylight photography","có mây"},{"overcast-day","overcast sky daytime photography","u ám"},
- {"rain-day","rain wet street daylight photography","mưa ban ngày"},{"rain-night","rain wet city street night photography","mưa ban đêm"},
- {"drizzle-day","drizzle rainy window daylight photography","mưa phùn"},{"drizzle-night","rainy window city night photography","mưa phùn đêm"},
- {"storm-day","thunderstorm dark clouds daylight photography","dông"},{"storm-night","thunderstorm lightning night photography","dông đêm"},
- {"fog-day","foggy forest daylight photography","sương"},{"fog-night","fog city night photography","sương đêm"},
- {"snow-day","snow landscape daylight photography","tuyết"},{"snow-night","snow city night photography","tuyết đêm"},
- {"cold-day","winter mist mountains photography","lạnh"},{"hot-day","tropical sunshine daylight photography","nắng nóng"},
- {"nightcloud","cloudy night sky photography","đêm có mây"},{"nightovercast","overcast night city photography","đêm u ám"}
+ {"clear-day","blue sky","trời quang"},{"dawn","sunrise","bình minh"},{"dusk","sunset","hoàng hôn"},
+ {"night","night sky","đêm quang"},{"cloud-day","cloudy sky","có mây"},{"overcast-day","overcast","u ám"},
+ {"rain-day","rain street","mưa ban ngày"},{"rain-night","rain city night","mưa ban đêm"},
+ {"drizzle-day","rain window","mưa phùn"},{"drizzle-night","rain night","mưa phùn đêm"},
+ {"storm-day","storm clouds","dông"},{"storm-night","lightning","dông đêm"},
+ {"fog-day","fog forest","sương"},{"fog-night","fog night","sương đêm"},
+ {"snow-day","snow landscape","tuyết"},{"snow-night","snow night","tuyết đêm"},
+ {"cold-day","mist mountains","lạnh"},{"hot-day","tropical beach","nắng nóng"},
+ {"nightcloud","night clouds","đêm có mây"},{"nightovercast","cloudy night","đêm u ám"}
 };
 #define WXQ_N (int)(sizeof WXQ / sizeof *WXQ)
 const char *wx_photo_key(const Weather *d){if(!d)return NULL;int c=d->code;bool night=!d->day;
@@ -301,7 +302,7 @@ static void *wxp_thread(void *arg) {
 	for (int i = 0; i < WXQ_N; i++) if (!strcmp(WXQ[i].k, cond)) q = WXQ[i].q;
 	if (q) {
 		char qq[120]; int k = 0; for (const char *p = q; *p && k < 110; p++) { if (*p == ' ') { qq[k++] = '%'; qq[k++] = '2'; qq[k++] = '0'; } else qq[k++] = *p; } qq[k] = 0;
-		char url[600], dir[520]; snprintf(url, sizeof url, "https://wallhaven.cc/api/v1/search?q=%s%%20photography&categories=100&purity=100&atleast=1280x720&ratios=16x9,16x10,4x3,3x2&sorting=toplist&topRange=1y", qq);
+		char url[600], dir[520]; snprintf(url, sizeof url, "https://wallhaven.cc/api/v1/search?q=%s&categories=100&purity=100&atleast=1280x720&ratios=16x9,16x10,4x3,3x2&sorting=favorites", qq);
 		snprintf(dir, sizeof dir, "%s/weather_bg", S.data); mkdir(dir, 0755); snprintf(dir, sizeof dir, "%s/weather_bg/%s", S.data, cond); mkdir(dir, 0755);
 		char *body = NULL; size_t n;
 		if (http_get(url, &body, &n, 12) == 200) {

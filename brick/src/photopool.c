@@ -23,16 +23,21 @@
 #define POOL_W 1200
 #define POOL_H 900
 static const struct { const char *k, *q, *n; } TOD[] = {
-	{"tod-sang", "morning light landscape photography", "buổi sáng"},
-	{"tod-chieu", "sunny afternoon landscape photography", "buổi chiều"},
-	{"tod-dem", "night sky city lights photography", "ban đêm"},
+	{"tod-sang", "morning landscape", "buổi sáng"},
+	{"tod-chieu", "sunny landscape", "buổi chiều"},
+	{"tod-dem", "night city", "ban đêm"},
 };
 const char *wx_photo_query(const char *cond); const char *wx_photo_name(const char *cond);
 static const char *query_for(const char *k) { for (int i = 0; i < 3; i++) if (!strcmp(TOD[i].k, k)) return TOD[i].q; return wx_photo_query(k); }
 static const char *name_for(const char *k) { for (int i = 0; i < 3; i++) if (!strcmp(TOD[i].k, k)) return TOD[i].n; return wx_photo_name(k); }
 
 /* ---------- download worker ---------- */
-static volatile int busy, changed; static char want[24];
+/* One worker, a small queue of kinds. Each run downloads at most BATCH new
+   photos so every kind someone looks at gets pictures quickly; a kind that
+   still misses photos goes back to the end of the queue. */
+#define BATCH 6
+static pthread_mutex_t qm = PTHREAD_MUTEX_INITIALIZER;
+static char queue[8][24]; static int qn; static volatile int busy, changed;
 static void pool_dir(const char *k, char *b, size_t n) { snprintf(b, n, "%s/photo_pool/%s", S.data, k); }
 static int is_photo(const char *n) { const char *e = strrchr(n, '.'); return e && (!strcasecmp(e, ".jpg") || !strcasecmp(e, ".png")) && n[0] != '.'; }
 static long dir_bytes(const char *d) { long t = 0; DIR *h = opendir(d); struct dirent *e; char p[700]; struct stat st;
@@ -56,50 +61,79 @@ static void enforce_cap(const char *keep) {
 		rmdir(d); fprintf(stderr, "Desk: photo cache over %ld MB, removed %s\n", POOL_CAP >> 20, old);
 	}
 }
-static void *worker(void *arg) {
-	(void)arg; char k[24]; snprintf(k, sizeof k, "%s", want);
+/* more than POOL_N photos after a weekly refresh: the oldest go */
+static int prune(const char *dir) {
+	int n = 0;
+	for (int guard = 0; guard < 64; guard++) {
+		DIR *h = opendir(dir); if (!h) return 0; struct dirent *e; char old[300] = ""; time_t ot = 0; n = 0;
+		while ((e = readdir(h))) { if (!is_photo(e->d_name)) continue; n++; time_t m = stamp(dir, e->d_name); if (!old[0] || m < ot) { snprintf(old, sizeof old, "%.250s", e->d_name); ot = m; } }
+		closedir(h);
+		if (n <= POOL_N || !old[0]) return n;
+		char p[700]; snprintf(p, sizeof p, "%s/%s", dir, old); unlink(p); changed = 1;
+	}
+	return n;
+}
+static bool enqueue(const char *k, bool front) {
+	bool added = false; pthread_mutex_lock(&qm);
+	int at = -1; for (int i = 0; i < qn; i++) if (!strcmp(queue[i], k)) at = i;
+	if (at >= 0 && front && at > 0) { char t[24]; memcpy(t, queue[at], 24); memmove(queue[1], queue[0], 24 * (size_t)at); memcpy(queue[0], t, 24); }
+	else if (at < 0 && qn < 8) {
+		if (front) { memmove(queue[1], queue[0], 24 * (size_t)qn); snprintf(queue[0], 24, "%s", k); } else snprintf(queue[qn], 24, "%s", k);
+		qn++; added = true;
+	}
+	pthread_mutex_unlock(&qm); return added;
+}
+static bool dequeue(char *k) { bool ok = false; pthread_mutex_lock(&qm); if (qn) { snprintf(k, 24, "%s", queue[0]); memmove(queue[0], queue[1], 24 * (size_t)(qn - 1)); qn--; ok = true; } pthread_mutex_unlock(&qm); return ok; }
+static void run_one(const char *k) {
 	const char *q = query_for(k); char dir[520], root[520];
 	snprintf(root, sizeof root, "%s/photo_pool", S.data); mkdir(root, 0755); pool_dir(k, dir, sizeof dir); mkdir(dir, 0755);
-	char ids[POOL_N][16]; int n = 0;
-	for (int page = 1; q && page <= 2 && n < POOL_N; page++) {
-		char qq[160]; int j = 0; for (const char *p = q; *p && j < 150; p++) { if (*p == ' ') { qq[j++] = '%'; qq[j++] = '2'; qq[j++] = '0'; } else qq[j++] = *p; } qq[j] = 0;
+	char qq[160]; int j = 0; for (const char *p = q ? q : ""; *p && j < 150; p++) { if (*p == ' ') { qq[j++] = '%'; qq[j++] = '2'; qq[j++] = '0'; } else qq[j++] = *p; } qq[j] = 0;
+	/* most-favourited photos; the pages move on each week so the pool changes */
+	int week = (int)(time(NULL) / 604800), p0 = 1 + week % 4, got = 0, missing = 0, listed = 0;
+	for (int page = p0; q && page <= p0 + 1 && listed < POOL_N; page++) {
 		char url[700], *body = NULL; size_t len;
-		snprintf(url, sizeof url, "https://wallhaven.cc/api/v1/search?q=%s&categories=100&purity=100&atleast=1280x720&ratios=16x9,16x10,4x3,3x2&sorting=toplist&topRange=1y&page=%d", qq, page);
-		if (http_get(url, &body, &len, 15) != 200) { free(body); break; }
-		cJSON *js = cJSON_Parse(body), *it, *arr = js ? cJSON_GetObjectItem(js, "data") : NULL; free(body);
+		snprintf(url, sizeof url, "https://wallhaven.cc/api/v1/search?q=%s&categories=100&purity=100&atleast=1280x720&ratios=16x9,16x10,4x3,3x2&sorting=favorites&page=%d", qq, page);
+		int code = http_get(url, &body, &len, 15);
+		cJSON *js = code == 200 ? cJSON_Parse(body) : NULL, *it, *arr = js ? cJSON_GetObjectItem(js, "data") : NULL; free(body);
+		if (code == 200 && cJSON_GetArraySize(arr) == 0 && page == p0 && p0 > 1) { cJSON_Delete(js); p0 = 0; page = 0; continue; }   /* few results: start at page 1 */
+		if (code != 200) { fprintf(stderr, "Desk: photo pool %s search failed (%d)\n", k, code); cJSON_Delete(js); break; }
 		cJSON_ArrayForEach(it, arr) {
-			if (n >= POOL_N) break;
+			if (listed >= POOL_N) break;
 			cJSON *idv = cJSON_GetObjectItem(it, "id"), *pv = cJSON_GetObjectItem(it, "path"), *fs = cJSON_GetObjectItem(it, "file_size");
 			if (!cJSON_IsString(idv) || !cJSON_IsString(pv) || strlen(idv->valuestring) > 14 || strchr(idv->valuestring, '/') || strchr(idv->valuestring, '.')) continue;
 			if (cJSON_IsNumber(fs) && fs->valuedouble > 12e6) continue;   /* skip huge originals */
-			snprintf(ids[n], 16, "%s", idv->valuestring);
-			char dst[700], tmp[700]; snprintf(dst, sizeof dst, "%s/%s.jpg", dir, ids[n]); snprintf(tmp, sizeof tmp, "%s/.dl-%s", dir, ids[n]);
-			struct stat st; if (!stat(dst, &st)) { n++; continue; }
+			listed++;
+			char dst[700], tmp[700]; snprintf(dst, sizeof dst, "%s/%s.jpg", dir, idv->valuestring); snprintf(tmp, sizeof tmp, "%s/.dl-%s", dir, idv->valuestring);
+			struct stat st; if (!stat(dst, &st)) continue;
+			if (got >= BATCH) { missing++; continue; }
 			if (http_download(pv->valuestring, tmp, 90) == 200) {
 				Canvas *src = img_load(tmp, POOL_W), *fit = src ? img_fit_hq(src, POOL_W, POOL_H, 1) : NULL;
 				char part[710]; snprintf(part, sizeof part, "%s.part", dst);
-				if (fit && img_save_jpg(fit, part, 84) == 0 && !rename(part, dst)) { n++; changed = 1; } else unlink(part);
+				if (fit && img_save_jpg(fit, part, 84) == 0 && !rename(part, dst)) { got++; changed = 1; } else unlink(part);
 				cv_free(src); cv_free(fit);
 			}
 			unlink(tmp);
 		}
 		cJSON_Delete(js);
 	}
-	if (n >= 8) {   /* a good fresh list: forget photos that left the top list */
-		DIR *h = opendir(dir); struct dirent *e;
-		if (h) { while ((e = readdir(h))) { if (!is_photo(e->d_name)) continue; bool keep = false; for (int i = 0; i < n; i++) if (!strncmp(e->d_name, ids[i], strlen(ids[i])) && e->d_name[strlen(ids[i])] == '.') keep = true;
-			if (!keep) { char p[700]; snprintf(p, sizeof p, "%s/%s", dir, e->d_name); unlink(p); changed = 1; } } closedir(h); }
-	}
-	if (n) touch(dir, ".fetched");
+	int have = prune(dir);
+	if (listed && !missing) touch(dir, ".fetched");   /* this week's list is complete */
 	touch(dir, ".used"); enforce_cap(k);
-	fprintf(stderr, "Desk: photo pool %s has %d photos\n", k, n);
+	fprintf(stderr, "Desk: photo pool %s +%d (now %d, %d still to fetch)\n", k, got, have, missing);
+	if (missing && got) enqueue(k, false);
+}
+static void *worker(void *arg) {
+	(void)arg; char k[24];
+	while (dequeue(k)) run_one(k);
 	busy = 0; changed = 1; return NULL;
 }
-static void fetch(const char *k) {
+static void fetch(const char *k, bool front) {
+	enqueue(k, front);
 	if (busy) return;
-	snprintf(want, sizeof want, "%s", k); busy = 1;
-	pthread_t th; if (pthread_create(&th, NULL, worker, NULL)) busy = 0; else pthread_detach(th);
+	busy = 1; pthread_t th; if (pthread_create(&th, NULL, worker, NULL)) busy = 0; else pthread_detach(th);
 }
+/* main thread, once a second: new photos arrived → the caller refreshes the background */
+int photopool_poll(void) { static int seen; int c = changed; if (c && !seen) { seen = 1; return 1; } if (!c) seen = 0; return 0; }
 
 /* ---------- choosing (main thread) ---------- */
 typedef struct { char k[24]; char names[POOL_N][24]; int n, bag[POOL_N], bn, cur; bool scanned; time_t since; uint32_t tried; } Pool;
@@ -135,7 +169,7 @@ static const char *pool_photo(const char *k, int slot) {
 	time_t now = time(NULL), f = stamp(dir, ".fetched");
 	/* fetch when empty, top up when short, refresh weekly; retry at most every 10 minutes */
 	bool need = !p->n || (p->n < POOL_N && now - f > 6 * 3600) || now - f > 7 * 86400;
-	if (need && !busy && (!p->tried || now_ms() - p->tried > 10 * 60000)) { p->tried = now_ms() | 1; fetch(k); }
+	if (need && (!p->tried || now_ms() - p->tried > 10 * 60000)) { p->tried = now_ms() | 1; fetch(k, !p->n); }   /* empty pools jump the queue */
 	if (!p->n) return NULL;
 	int every = EVERY[ST.wall_every & 3];
 	if (p != last[slot]) { if (last[slot] || p->cur < 0) next_photo(p); last[slot] = p; touch(dir, ".used"); }
