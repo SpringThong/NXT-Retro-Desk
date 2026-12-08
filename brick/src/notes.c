@@ -228,7 +228,7 @@ void time_sync_apply(time_t truth, int src) {
 const char *time_sync_line(char *b, size_t n) {
 	char h[8];
 	if (!ST.tsync) snprintf(b, n, "Đồng bộ giờ qua mạng: tắt (Cài đặt)");
-	else if (!sync_at) snprintf(b, n, "Giờ Brick sẽ tự đồng bộ khi có mạng");
+	else if (!sync_at) snprintf(b, n, "%s", dv("Giờ Brick sẽ tự đồng bộ khi có mạng"));
 	else snprintf(b, n, "Giờ đã đồng bộ %s lúc %s%s", sync_src ? "theo điện thoại" : "qua mạng", hm(sync_at, h), labs(sync_diff) >= 20 ? " · đã chỉnh lại" : " · chính xác");
 	return b;
 }
@@ -375,7 +375,7 @@ static void scr_list(void) {
 		icon("clock", x + W / 2 - U(3.5f), cy, U(7), with_a(t->ink, .55f));
 		txt_c(ui(2.8f, 700), x + W / 2, cy + U(9), t->ink, "Chưa có ghi chú nào");
 		txt_c(ui(2.0f, 400), x + W / 2, cy + U(13), t->mut, "Bấm X để tạo việc cần làm: giờ làm, nhắc trước, lặp lại, vị trí.");
-		txt_c(ui(1.8f, 400), x + W / 2, cy + U(16.4f), t->mut, "Brick sẽ rung, nháy đèn và hiện thông báo khi tới giờ, kể cả lúc đang chơi game.");
+		txt_c(ui(1.8f, 400), x + W / 2, cy + U(16.4f), t->mut, dv("Brick sẽ rung, nháy đèn và hiện thông báo khi tới giờ, kể cả lúc đang chơi game."));
 		txt_c(ui(1.6f, 400), x + W / 2, y + H - U(3), with_a(t->mut, .8f), time_sync_line(b, sizeof b));
 		return;
 	}
@@ -436,7 +436,7 @@ static void scr_form(void) {
 		y += rh + gap;
 	}
 	char nb[80]; time_t rt = ed.at - (time_t)ed.before * 60;
-	snprintf(nb, sizeof nb, "Brick sẽ nhắc lúc %s, %s", hm(rt, hb), dshort(rt, w));
+	snprintf(nb, sizeof nb, dv("Brick sẽ nhắc lúc %s, %s"), hm(rt, hb), dshort(rt, w));
 	txt(ui(1.75f, 400), x, y + U(.4f), W, t->mut, nb);
 }
 void scr_notes(void) { if (view == V_FORM) scr_form(); else scr_list(); }

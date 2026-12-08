@@ -8,7 +8,7 @@ export NXT_DESK_ROM="${NXT_DESK_ROM:-nxredux}"
 export SDCARD_PATH="${SDCARD_PATH:-/mnt/SDCARD}"
 export NXT_DESK_RUN="/tmp/nxt-retro-desk-$(id -u)"
 LOG="$DIR/NXT_Desk_Log.txt"
-case "$(uname -m)" in aarch64|arm64) ;; *) printf '%s\n' 'NXT Desk 2.1 requires 64-bit TrimUI Brick / Brick Pro firmware.' > "$LOG"; exit 1 ;; esac
+case "$(uname -m)" in aarch64|arm64) ;; *) printf '%s\n' 'NXT Desk 2.1 requires 64-bit TrimUI Brick / Brick Pro / Smart Pro S firmware.' > "$LOG"; exit 1 ;; esac
 if [ -z "${NXT_DESK_DATA:-}" ]; then
     NXT_DESK_DATA="${SHARED_USERDATA_PATH:-$SDCARD_PATH/Desk/Userdata}/nxt-retro-desk"
     export NXT_DESK_DATA

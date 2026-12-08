@@ -9,15 +9,18 @@
 #include <pthread.h>
 #include <time.h>
 
-#define DESK_VERSION "2.1"
-#define DESK_BUILD 21000
+#define DESK_VERSION "2.1.1-test1"
+#define DESK_BUILD 21101
 #define DESK_STR_(x) #x
 #define DESK_STR(x) DESK_STR_(x)
 #define DESK_SESSION_ID DESK_VERSION "-" DESK_STR(DESK_BUILD)
 extern int SW, SH;
 #define W_ SW
 #define H_ SH
-#define CQ (SW / 100.f)
+/* layout unit: 1% of the 4:3 width the panel height allows. Brick 1024x768: 10.24 px
+   (100 x 75 units). 2.1.1 Smart Pro S 1280x720: 9.6 px, so the screen is 133 x 75 units
+   and layouts that measure from W_ use the full 16:9 width. */
+#define CQ (((SW) * 3 < (SH) * 4 ? (SW) : (SH) * 4 / 3) / 100.f)
 #define U(v) ((v) * CQ)
 
 typedef enum { K_NONE, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_A, K_B, K_X, K_Y, K_L1, K_R1, K_SELECT, K_START, K_MENU, K_HOME, K_VOLUP, K_VOLDN, K_POWER, K_QUIT } Key;
@@ -328,4 +331,6 @@ Key plat_poll(bool *down);
 void plat_release(void);
 int plat_reclaim(void);
 void plat_quit(void);
+const char *dev_model(void);   /* "brick" or "smartpros" (2.1.1) */
+const char *dv(const char *s);   /* Desk UI text: "Brick" → the device it runs on */
 #endif

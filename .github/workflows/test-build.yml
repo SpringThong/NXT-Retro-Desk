@@ -34,7 +34,7 @@ jobs:
           set -eu
           make -C brick host
           gcc -O1 -Wall -o /tmp/check_telex tools/tests/check_telex.c brick/src/telex.c && /tmp/check_telex
-          for t in check_bgact check_notes check_replies check_photopool check_layout check_intl; do echo "== $t"; python3 tools/tests/$t.py | tail -1; done
+          for t in check_bgact check_notes check_replies check_photopool check_layout check_intl check_smartpros; do echo "== $t"; python3 tools/tests/$t.py | tail -1; done
       - run: python3 tools/build-release.py --tg5040 $HOME/tg5040/compiler
       - uses: actions/upload-artifact@v4
         with: { name: brick, path: dist/*_NXRedux.zip }

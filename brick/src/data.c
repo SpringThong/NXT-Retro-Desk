@@ -668,7 +668,7 @@ void music_cmd(int cmd, int value) {
 			if (music_link != 1 || nx_request(MUSIC_CMD_SET_VOLUME, &v, sizeof v, &r) != 0) target = hw_volume(step);
 			S.mu.vol = target * 5; music_poll(); return;
 		}
-		if (nx_request((uint16_t)cmd, NULL, 0, &r) != 0) { toast(music_link == 2 && S.mu.ok ? "NXT Retro Music bản này chưa nhận lệnh từ Desk · cần bản Music mới" : "Chưa có nhạc trên Brick · mở NXT Retro Music để phát"); return; }
+		if (nx_request((uint16_t)cmd, NULL, 0, &r) != 0) { toast(music_link == 2 && S.mu.ok ? "NXT Retro Music bản này chưa nhận lệnh từ Desk · cần bản Music mới" : dv("Chưa có nhạc trên Brick · mở NXT Retro Music để phát")); return; }
 		music_poll(); return;
 	}
 	if(music_src==3){

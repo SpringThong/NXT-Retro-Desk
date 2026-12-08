@@ -161,7 +161,7 @@ void bt_ancs_forget(void) {
 	bt_ancs_stop();
 	char p[640]; bond_path(p, sizeof p); unlink(p);
 	forget_after_stop = false; ST.bt_ancs = 0; settings_save();
-	snprintf(state, sizeof state, "Đã xóa iPhone trên Brick · quên thiết bị trên iPhone nữa");
+	snprintf(state, sizeof state, "%s", dv("Đã xóa iPhone trên Brick · quên thiết bị trên iPhone nữa"));
 	dirty();
 }
 bool bt_ancs_answer(bool yes) {
@@ -219,7 +219,7 @@ static void receive(cJSON *j) {
 	else if (!strcmp(t, "pair_window")) { pairing = cJSON_IsTrue(cJSON_GetObjectItem(j, "on")); }
 	else if (!strcmp(t, "forgotten")) {
 		char p[640]; bond_path(p, sizeof p); unlink(p); forget_after_stop = false; ST.bt_ancs = 0; settings_save();
-		toast("Đã xóa iPhone trên Brick");
+		toast(dv("Đã xóa iPhone trên Brick"));
 	}
 	else if (!strcmp(t, "ring")) { snprintf(pending_ring, sizeof pending_ring, "%s", id); pending_flags = (unsigned)number(j, "flags"); ring_since = now_ms(); }
 	else if (!strcmp(t, "battery")) { int v = number(j, "v"); if (v >= 0 && v <= 100) { ios_battery = v; iphone_state_refresh(); dirty(); } }
@@ -271,7 +271,7 @@ void bt_ancs_poll(void) {
 		if (waitpid(worker, &st, WNOHANG) == worker) {
 			worker = 0; pairing = false;
 			if (WIFEXITED(st) && WEXITSTATUS(st) == 127) snprintf(state, sizeof state, "Thiếu file nxt-desk-ancs hoặc chưa có quyền chạy");
-			if (forget_after_stop) { char p[640]; bond_path(p, sizeof p); unlink(p); forget_after_stop = false; ST.bt_ancs = 0; settings_save(); snprintf(state, sizeof state, "Đã xóa iPhone trên Brick · quên thiết bị trên iPhone nữa"); }
+			if (forget_after_stop) { char p[640]; bond_path(p, sizeof p); unlink(p); forget_after_stop = false; ST.bt_ancs = 0; settings_save(); snprintf(state, sizeof state, "%s", dv("Đã xóa iPhone trên Brick · quên thiết bị trên iPhone nữa")); }
 			else if (restart) { restart = false; launch(true); }
 			else if (enabled && bt_ancs_paired()) { retry_at = now_ms() + retry_delay; if (retry_delay < 32000) retry_delay *= 2; }
 			if (!session_hidden()) dirty();

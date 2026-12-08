@@ -16,13 +16,15 @@ extern void demo_load(void);
 extern void host_bench_ui(int n);
 extern int music_src;
 static Canvas *fb; static Key pend[8]; static int pn; static char *script, *cur; static int run_left;
-int plat_init(int *w, int *h) { *w = 1024; *h = 768; script = strdup(getenv("NXT_SCRIPT") ? getenv("NXT_SCRIPT") : "R:2000 S:/tmp/desk.png"); cur = script; return 0; }
+/* 2.1.1: NXT_HOST_SCREEN=1280x720 renders at the Smart Pro S panel size */
+static int PW = 1024, PH = 768;
+int plat_init(int *w, int *h) { const char *hs = getenv("NXT_HOST_SCREEN"); if (hs && sscanf(hs, "%dx%d", &PW, &PH) != 2) { PW = 1024; PH = 768; } *w = PW; *h = PH; script = strdup(getenv("NXT_SCRIPT") ? getenv("NXT_SCRIPT") : "R:2000 S:/tmp/desk.png"); cur = script; return 0; }
 struct PTex { Canvas *c; };
 PTex *tex_new(int w, int h) { PTex *t = calloc(1, sizeof *t); t->c = cv_new(w, h); return t; }
 void tex_free(PTex *t) { if (t) { cv_free(t->c); free(t); } }
 int tex_w(const PTex *t) { return t ? t->c->w : 0; } int tex_h(const PTex *t) { return t ? t->c->h : 0; }
 void tex_upload(PTex *t, const Canvas *c, int x, int y) { if (!t || !c) return; for (int j = 0; j < t->c->h; j++) memcpy(&t->c->p[j * t->c->w], &c->p[(y + j) * c->w + x], t->c->w * 4); }
-void plat_begin(void) { if (!fb) fb = cv_new(1024, 768); for (int i = 0; i < fb->w * fb->h; i++) fb->p[i] = 0xff000000u; }
+void plat_begin(void) { if (!fb) fb = cv_new(PW, PH); for (int i = 0; i < fb->w * fb->h; i++) fb->p[i] = 0xff000000u; }
 static inline float ch(uint32_t v, int s) { return (v >> s) & 255; }
 void plat_draw(PTex *t, float dx, float dy, float dw, float dh, float alpha, float angle, uint32_t mod) {
 	if (!t || alpha <= 0) return; if (alpha > 1) alpha = 1;

@@ -141,7 +141,7 @@ void press(Key k) {
 	if (S.call.active && call_card_visible() && (k == K_A || k == K_B || k == K_X || k == K_Y) && call_key(k)) return;
 	if (S.sec == SEC_DESK && S.tab[SEC_DESK] == 6 && notes_modal() && !S.show && !S.sh.type) { key_notes(k); hint_show(); return; }
 	if ((S.shift || now_ms() < sel_arm) && (k == K_UP || k == K_DOWN)) { S.osd_vol = hw_volume(k == K_UP ? 1 : -1); S.osd_t = now_ms(); sel_arm = now_ms() + 1600; ov_kick(); return; }
-	if (k == K_SELECT) { sel_arm = now_ms() + 1600; toast("SELECT + ↑/↓ chỉnh âm lượng Brick"); return; }
+	if (k == K_SELECT) { sel_arm = now_ms() + 1600; toast(dv("SELECT + ↑/↓ chỉnh âm lượng Brick")); return; }
 	if (k == K_MENU) { sheet_open(SH_QUICK); return; }
 	if (S.show) {if(k==K_B||k==K_START||k==K_A){S.show=false;bg_for_screen();hint_show();dirty();}else if(k==K_LEFT||k==K_RIGHT)key_gallery(k);return;}
 	if (S.sec == SEC_HOME) { if (k == K_B) { exit_app(); return; } key_home(k); hint_show(); return; }

@@ -60,7 +60,7 @@ static void build_items(void) {
 			for (int i = 0; i < call_sms_n() && nitems < 20; i++) items[nitems++] = call_sms(i);
 			nsms = nitems; items[nitems++] = "Chỉ từ chối, không nhắn";
 		} else items[nitems++] = "Từ chối cuộc gọi";
-		items[nitems++] = ios ? "Tắt báo trên Brick" : "Tắt chuông điện thoại";
+		{ static char off[64]; snprintf(off, sizeof off, "%s", dv("Tắt báo trên Brick")); items[nitems++] = ios ? off : "Tắt chuông điện thoại"; }
 	} else if (act.kind == ACT_NOTE) { items[nitems++] = "Xong"; items[nitems++] = "Báo lại 5 phút"; }
 	else for (int i = 0; i < quick_reply_n() && nitems < 24; i++) items[nitems++] = quick_reply(i);
 }

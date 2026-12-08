@@ -264,7 +264,7 @@ static void t_unread_ios(Tile *v, int *n) {
 	snprintf(d->sub, sizeof d->sub, "%s", c ? "Thông báo từ iPhone" : "Đã xem hết thông báo iPhone");
 }
 static void t_brick(Tile *v, int *n) {
-	Tile *d = tnew(v, n, brick_charging() ? "bolt" : "game", T()->ac, "Pin Brick");
+	Tile *d = tnew(v, n, brick_charging() ? "bolt" : "game", T()->ac, dv("Pin Brick"));
 	snprintf(d->value, sizeof d->value, "%d%%", brick_battery()); snprintf(d->sub, sizeof d->sub, "%s", brick_charging() ? "Đang sạc" : "Máy này");
 }
 static void t_connect(Tile *v, int *n) {

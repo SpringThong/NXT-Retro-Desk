@@ -91,9 +91,9 @@ bool call_reject_now(char *msg,size_t n){
 	if(!call_command("reject")){snprintf(msg,n,"%s",ios?"Chưa gửi được lệnh tới iPhone":"Chưa gửi được lệnh tới điện thoại");return false;}
 	call_end(1);snprintf(msg,n,"%s",ios?"Đã từ chối cuộc gọi trên iPhone":"Đã từ chối cuộc gọi");return true;
 }
-void call_silence_now(char *msg,size_t n){S.call.silent=true;if(S.call.via!=VIA_ANCS)call_command("silence");snprintf(msg,n,"%s",S.call.via==VIA_ANCS?"Đã tắt báo cuộc gọi trên Brick":"Đã tắt chuông");}
+void call_silence_now(char *msg,size_t n){S.call.silent=true;if(S.call.via!=VIA_ANCS)call_command("silence");snprintf(msg,n,"%s",S.call.via==VIA_ANCS?dv("Đã tắt báo cuộc gọi trên Brick"):"Đã tắt chuông");}
 bool call_key(Key k) {
-	if(k==K_A&&S.call.via==VIA_ANCS){S.call.silent=true;toast("Đã tắt báo cuộc gọi trên Brick");return true;}
+	if(k==K_A&&S.call.via==VIA_ANCS){S.call.silent=true;toast(dv("Đã tắt báo cuộc gọi trên Brick"));return true;}
 	if(k==K_B&&S.call.via==VIA_ANCS&&!(S.call.flags&16)){call_hidden=true;ov_kick();return true;}
 	if (k == K_A) { S.call.silent = true; call_command("silence"); toast("Đã tắt chuông"); return true; }
 	if (k == K_B) {
@@ -116,7 +116,7 @@ void draw_call_at(void) {
 	char av[16]; initials(cl->from, av); TStyle is = ui(4.4f, 600); is.lh = 1; float tw = text_w(is, av); text_draw(c, is, cx - tw / 2, cy - is.px / 2, 0, t->acink, av);
 	Canvas *logo = asset_notif_icon(cl->app, ""); if (logo) g_image(c, logo, cx - U(6.5f), cy - U(6.5f), U(13), U(13), U(3), 1);
 	float ty = cy + U(6.5f) + U(1.6f); char l[200];
-	if (cl->via == VIA_ANCS) snprintf(l, sizeof l, "%s · iPhone%s", cl->app, cl->silent ? " · tắt báo Brick" : "");
+	if (cl->via == VIA_ANCS) snprintf(l, sizeof l, "%s · iPhone%s", cl->app, cl->silent ? dv(" · tắt báo Brick") : "");
 	else if(cl->src==SRC_IOS)snprintf(l,sizeof l,"%s đến · %s%s",cl->app,src_via_name(cl->src,cl->via),cl->silent?" · đã tắt chuông" : "");
 	else if (strcmp(src_via_name(cl->src,cl->via), src_os(cl->src))) snprintf(l, sizeof l, "%s · %s (%s)%s", cl->app, src_via_name(cl->src,cl->via), src_os(cl->src), cl->silent ? " · đã tắt chuông" : "");
 	else snprintf(l, sizeof l, "%s · %s%s", cl->app, src_os(cl->src), cl->silent ? " · đã tắt chuông" : "");
@@ -125,7 +125,7 @@ void draw_call_at(void) {
 	txt_c(ui(1.8f, 400), cx, ty, t->mut, l); ty += U(1.8f) * 1.35f + U(.3f);
 	txt_c(ui(1.8f, 400), cx, ty, t->mut, cl->num); ty += U(1.8f) * 1.35f + U(2);
 	bool sms = cl->src == SRC_AND && cl->via != VIA_ANCS && !cl->id[0];   /* phone call on Android: decline with a text */
-	const char *acts[4][2] = {{"A", cl->via==VIA_ANCS?"Tắt báo Brick":"Tắt chuông"}, {"B", cl->via==VIA_ANCS&&!(cl->flags&16)?"Ẩn":"Từ chối"}, {"X", "Từ chối + nhắn"}, {"Y", "Ẩn"}};
+	const char *acts[4][2] = {{"A", cl->via==VIA_ANCS?dv("Tắt báo Brick"):"Tắt chuông"}, {"B", cl->via==VIA_ANCS&&!(cl->flags&16)?"Ẩn":"Từ chối"}, {"X", "Từ chối + nhắn"}, {"Y", "Ẩn"}};
 	if (!sms) { acts[2][0] = acts[3][0]; acts[2][1] = acts[3][1]; }
 	int na = sms ? 4 : 3; float aw[4], tot = 0; TStyle as = ui(1.9f, 400);
 	for (int i = 0; i < na; i++) { aw[i] = U(3.3f) + U(.7f) + text_w(as, acts[i][1]) + U(2.8f); tot += aw[i] + (i ? U(1.4f) : 0); }
@@ -213,7 +213,7 @@ static void set_row(int i, Row *r) {
 }
 static void set_change(int i, int d) {
  if(i==19){sheet_open(SH_REPLIES);S.sh.i=0;return;}
- if(i==18){ST.tsync=!ST.tsync;settings_save();toast(ST.tsync?"Giờ Brick sẽ theo giờ mạng":"Đã tắt đồng bộ giờ");dirty();return;}
+ if(i==18){ST.tsync=!ST.tsync;settings_save();toast(ST.tsync?dv("Giờ Brick sẽ theo giờ mạng"):"Đã tắt đồng bộ giờ");dirty();return;}
  if(i==17){static const int secs[]={0,5,10,15,30,60};int k=0;for(int j=0;j<6;j++)if(secs[j]==ST.desk_idle)k=j;ST.desk_idle=secs[(k+(d>0?1:5))%6];settings_save();dirty();return;}if(i==15){sheet_open(SH_OTA);return;}if(i==16){sheet_open(SH_ABOUT);return;}if(i==0){sheet_open(SH_PAIR);return;}if(i==1){sheet_open(SH_WALL);bg_for_screen();return;}i-=2;
 	switch (i) {
 		case 0: ST.th = (ST.th + d + THEME_N) % THEME_N; theme_apply(); break;
@@ -316,7 +316,7 @@ static float sheet_body(float x, float y, float w, bool draw) {
 					if (lg()) { g_glass(S.cv, bga, x, y, w, h, U(1.4f), t->gl, t->gl2, 1, 1); g_rrect_rim(S.cv, x, y, w, h, U(1.4f), 1, t->rim1, t->rim2); } else g_rrect(S.cv, x, y, w, h, U(1.4f), t->chip);
 					if (i == sh->i) focus(x, y, w, h, U(1.4f));
 					txt(ui(2.15f, 600), x + U(1.6f), y + U(.8f), w * .7f, t->ink, CALR[i][0]);
-					txt(ui(1.85f, 400), x + U(1.6f), y + U(.8f) + U(2.15f) * 1.35f, w * .7f, t->mut, CALR[i][1]);
+					txt(ui(1.85f, 400), x + U(1.6f), y + U(.8f) + U(2.15f) * 1.35f, w * .7f, t->mut, dv(CALR[i][1]));
 					bool on = !strcmp(CALR[i][2], "Đang bật"); TStyle tg = ui(1.7f, 500); float tw = text_w(tg, CALR[i][2]) + U(2);
 					float tx = x + w - U(1.6f) - tw, ty = y + h / 2 - U(1.5f);
 					g_rrect_stroke(S.cv, tx, ty, tw, U(3), U(.7f), 1, on ? t->ac : t->warn); txt(tg, tx + U(1), ty + U(.45f), 0, on ? t->ac : t->warn, CALR[i][2]);
@@ -403,7 +403,7 @@ static float sheet_body(float x, float y, float w, bool draw) {
 				else snprintf(l, sizeof l, "%s", L[i]);
 				y += qi(x, y, w, draw, l, v[i], sh->i == i, IC[i]);
 			}
-			if (draw) text_wrap(S.cv, ui(1.8f, 400), x, y + U(.4f), w, 2, t->mut, "Android và PC: cùng mạng Wi-Fi với Brick, nhập mã ghép. iPhone: Bluetooth LE, ghép một lần bằng app nRF Connect, sau đó iPhone tự nối lại.");
+			if (draw) text_wrap(S.cv, ui(1.8f, 400), x, y + U(.4f), w, 2, t->mut, dv("Android và PC: cùng mạng Wi-Fi với Brick, nhập mã ghép. iPhone: Bluetooth LE, ghép một lần bằng app nRF Connect, sau đó iPhone tự nối lại."));
 			y += U(1.8f) * 1.35f * 2 + U(1);
 			const char *k[][2] = {{"↑↓", "Chọn"}, {"A", "Mở"}, {"B", "Đóng"}};
 			y += foot(x, y, draw, k, 3, NULL); break;
@@ -418,12 +418,12 @@ static float sheet_body(float x, float y, float w, bool draw) {
 				float tx = x + bw + U(2.4f), tw = w - bw - U(2.4f), ty = y + U(.4f); TStyle bs = ui(2, 700), ns2 = ui(2, 400);
 				const char *L[2][2] = {{"Android:", " app NXT Desk → Ghép đôi → nhập mã"}, {"PC:", " khay hệ thống → NXT Desk → nhập mã"}};
 				for (int i = 0; i < 2; i++) { float bw2 = txt(bs, tx, ty, 0, t->ink, L[i][0]); ty += text_wrap(S.cv, ns2, tx + bw2, ty, tw - bw2, 2, t->ink, L[i][1]) + U(.3f); }
-				snprintf(b, sizeof b, "Brick: %s · cùng mạng Wi-Fi", link_ip()[0] ? link_ip() : "chưa có Wi-Fi");
+				snprintf(b, sizeof b, dv("Brick: %s · cùng mạng Wi-Fi"), link_ip()[0] ? link_ip() : "chưa có Wi-Fi");
 				txt(ui(1.85f, 400), tx, ty + U(.4f), tw, t->mut, b);
 			}
 			y += bh;
 			const char *k[][2]={{"A","Đổi mã Wi-Fi"},{"B","Quay lại"}};
-			if(draw)txt(ui(1.8f,400),x,y,w,t->mut,"PC và Android cùng mạng Wi-Fi với Brick");y+=U(3.5f);
+			if(draw)txt(ui(1.8f,400),x,y,w,t->mut,dv("PC và Android cùng mạng Wi-Fi với Brick"));y+=U(3.5f);
 			y+=foot(x,y,draw,k,2,NULL);break;
 		}
 		case SH_IPHONE: {
@@ -434,24 +434,24 @@ static float sheet_body(float x, float y, float w, bool draw) {
 				if (draw) {
 					card(x, y, bw, bh); txt_c(ui(1.85f, 400), x + bw / 2, y + U(1.6f), t->mut, "Mã ghép đôi");
 					TStyle ns = num(5.6f); ns.track = .08f; ns.flags |= T_CENTER; bignum(ns, x + bw / 2, y + U(1.6f) + U(1.85f) * 1.35f + U(.4f), t->ink, bt_ancs_code()[0] ? bt_ancs_code() : "—");
-					text_wrap(S.cv, ui(2.1f, 400), x + bw + U(2.4f), y + U(.6f), w - bw - U(2.4f), 4, t->ink, "Kiểm tra mã này giống mã trên iPhone. Bấm A trên Brick và Ghép đôi trên iPhone. Nếu iPhone hỏi chia sẻ thông báo, chọn Cho phép.");
+					text_wrap(S.cv, ui(2.1f, 400), x + bw + U(2.4f), y + U(.6f), w - bw - U(2.4f), 4, t->ink, dv("Kiểm tra mã này giống mã trên iPhone. Bấm A trên Brick và Ghép đôi trên iPhone. Nếu iPhone hỏi chia sẻ thông báo, chọn Cho phép."));
 				}
 				y += bh + U(1.2f);
 			} else {
 				if (draw) text_wrap(S.cv, ui(2.15f, 600), x, y, w, 2, lk == 2 ? t->warn : t->ink, bt_ancs_status());
 				y += U(2.15f) * 1.35f * 2 + U(.6f);
-				const char *msg = lk == 2 ? "iPhone đang nối qua Bluetooth thường, iOS chỉ gửi danh sách thông báo cũ. Trên iPhone: Cài đặt › Bluetooth › (i) cạnh tên Brick › Quên thiết bị này, rồi bấm A để ghép lại qua BLE."
+				const char *msg = lk == 2 ? dv("iPhone đang nối qua Bluetooth thường, iOS chỉ gửi danh sách thông báo cũ. Trên iPhone: Cài đặt › Bluetooth › (i) cạnh tên Brick › Quên thiết bị này, rồi bấm A để ghép lại qua BLE.")
 					: lk == 1 ? "Đã kết nối qua Bluetooth LE: nhận thông báo, cuộc gọi và điều khiển nhạc. Tay cầm và tai nghe Bluetooth vẫn dùng bình thường."
-					: pairing_now ? "Đang ghép (tối đa 3 phút). Bluetooth thường của Brick tạm tắt, tay cầm/tai nghe sẽ nối lại sau khi ghép xong."
+					: pairing_now ? dv("Đang ghép (tối đa 3 phút). Bluetooth thường của Brick tạm tắt, tay cầm/tai nghe sẽ nối lại sau khi ghép xong.")
 					: saved ? "iPhone đã lưu sẽ tự nối lại khi ở gần và mở khóa. Không cần mở app nào trên iPhone."
-					: "Ghép một lần: iPhone không hiện Brick trong Cài đặt khi chỉ dùng BLE, nên lần đầu cần app nRF Connect (App Store, miễn phí).";
+					: dv("Ghép một lần: iPhone không hiện Brick trong Cài đặt khi chỉ dùng BLE, nên lần đầu cần app nRF Connect (App Store, miễn phí).");
 				if (draw) text_wrap(S.cv, ui(1.95f, 400), x, y, w, 3, with_a(t->ink, .85f), msg);
 				y += U(1.95f) * 1.35f * 3 + U(.8f);
 				if (pairing_now || (!saved && lk != 1) || lk == 2) {
-					static const char *steps[4] = {"Trên iPhone: Cài đặt › Bluetooth › quên mọi tên Brick / TrimUI / NXT cũ (nếu có).",
-						"Bấm A trên Brick để mở ghép đôi.",
+					const char *steps[4] = {dv("Trên iPhone: Cài đặt › Bluetooth › quên mọi tên Brick / TrimUI / NXT cũ (nếu có)."),
+						dv("Bấm A trên Brick để mở ghép đôi."),
 						"Mở app nRF Connect › SCAN › chọn “NXT Desk” › CONNECT.",
-						"Đối chiếu mã: A trên Brick, Ghép đôi trên iPhone, rồi Cho phép chia sẻ thông báo."};
+						dv("Đối chiếu mã: A trên Brick, Ghép đôi trên iPhone, rồi Cho phép chia sẻ thông báo.")};
 					for (int i = 0; i < 4; i++) {
 						if (draw) { snprintf(b, sizeof b, "%d", i + 1); g_circle(S.cv, x + U(1.3f), y + U(1.35f), U(1.3f), i == 2 && pairing_now ? t->ac : t->chip); txt_c(ui(1.6f, 700), x + U(1.3f), y + U(.35f), i == 2 && pairing_now ? t->acink : t->ink, b); }
 						if (draw) txt(ui(1.95f, 400), x + U(3.6f), y + U(.15f), w - U(3.6f), t->ink, steps[i]);
@@ -556,7 +556,7 @@ void key_sheet(Key k) {
             if (bt_ancs_pairing()) { if (k == K_Y) { bt_ancs_cancel_pair(); toast("Đã dừng ghép · Bluetooth thường đã bật lại"); } break; }
             if (k == K_A) { bt_ancs_pair_watch(); toast("Mở ghép đôi · Bluetooth thường tạm tắt tối đa 3 phút"); }
             else if (k == K_Y && bt_ancs_paired()) { if (ST.bt_ancs) { bt_ancs_stop(); ST.bt_ancs = 0; toast("Đã tắt nhận thông báo iPhone"); } else { ST.bt_ancs = 1; bt_ancs_start(); toast("Đã bật lại iPhone"); } settings_save(); }
-            else if (k == K_X && bt_ancs_paired()) { extern void sheet_confirm(const char *, const char *, const char *, int, void (*)(void)); sheet_confirm("Quên iPhone?", "Brick xóa ghép đôi với iPhone. Trên iPhone cũng vào Cài đặt › Bluetooth › Quên thiết bị này.", "Quên iPhone", 1, bt_ancs_forget); }
+            else if (k == K_X && bt_ancs_paired()) { extern void sheet_confirm(const char *, const char *, const char *, int, void (*)(void)); sheet_confirm("Quên iPhone?", dv("Brick xóa ghép đôi với iPhone. Trên iPhone cũng vào Cài đặt › Bluetooth › Quên thiết bị này."), "Quên iPhone", 1, bt_ancs_forget); }
             break;
 		case SH_SUM: if (k == K_A) { sheet_close(); go(prev_sec_get(), prev_tab_get()); } break;
 		case SH_REPLY: if (k == K_A) {

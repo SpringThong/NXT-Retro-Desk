@@ -197,7 +197,7 @@ static void pc_overview(float x, float y, float w, float h) {
 	float cw = (w - gap * 3) / 4;
 	for (int k = 0; k < 4; k++) {
 		float kx = x + k * (cw + gap), kp = U(1.6f), iw = cw - kp * 2; card(kx, y, cw, h3);
-		static const char *L[4] = {"RAM", "VRAM", "Ping PC ↔ Brick", "Mạng tải xuống"};
+		const char *L[4] = {"RAM", "VRAM", dv("Ping PC ↔ Brick"), "Mạng tải xuống"};
 		txt(ui(1.8f, 400), kx + kp, y + U(1.2f), iw, t->mut, L[k]);
 		TStyle vs = num(fminf(4.4f, (h3 - U(1.2f) * 2 - LBH() - U(1.6f)) / CQ)); vs.lh = 1; float vy = y + U(1.2f) + LBH() + U(.2f);
 		if (k < 2) {
@@ -243,7 +243,7 @@ static void pc_detail(float x, float y, float w, float h) {
 	}
 	y += bh + gap;
 	float cw = (w - U(1.3f) * 3) / 4, ch = U(1.3f) * 2 + LBH() + U(5) * 1.05f;
-	const char *L[4] = {"RAM", "SSD đọc · ghi", "Ping PC ↔ Brick", "Mạng tải xuống"};
+	const char *L[4] = {"RAM", "SSD đọc · ghi", dv("Ping PC ↔ Brick"), "Mạng tải xuống"};
 	for (int k = 0; k < 4; k++) {
 		float cx = x + k * (cw + U(1.3f)); card(cx, y, cw, ch); txt(ui(1.85f, 400), cx + U(1.7f), y + U(1.3f), cw, t->mut, L[k]);
 		TStyle ns = num(5); ns.lh = 1.05f; float ny = y + U(1.3f) + LBH();
@@ -316,7 +316,7 @@ static void ctl_act(const char *id) {
 	else if (!strcmp(id, "pp")) { link_pc_cmd("media", 0); S.pc.playing = !S.pc.playing; toast(S.pc.playing ? "PC · tiếp tục phát" : "PC · tạm dừng"); }
 	else if (!strcmp(id, "lock")) { link_pc_cmd("lock", 0); toast("Đã khóa %s", nm); }
 	else if (!strcmp(id, "vol") || !strcmp(id, "mute")) { link_pc_cmd("mute", !S.pc.mute); S.pc.mute = !S.pc.mute; toast(S.pc.mute ? "Đã tắt tiếng PC" : "Đã bật tiếng PC"); }
-	else if (!strcmp(id, "sleep")) { snprintf(b, sizeof b, "Cho %s ngủ?", nm); sheet_confirm(b, "Brick chuyển sang Desk. Bấm “Bật PC” để đánh thức lại.", "Cho ngủ", 0, pc_off_sleep); }
+	else if (!strcmp(id, "sleep")) { snprintf(b, sizeof b, "Cho %s ngủ?", nm); sheet_confirm(b, dv("Brick chuyển sang Desk. Bấm “Bật PC” để đánh thức lại."), "Cho ngủ", 0, pc_off_sleep); }
 	else if (!strcmp(id, "rst")) { snprintf(b, sizeof b, "Khởi động lại %s?", nm); sheet_confirm(b, "Game và ứng dụng đang mở trên PC sẽ bị đóng.", "Khởi động lại", 1, pc_restart); }
 	else if (!strcmp(id, "off")) { snprintf(b, sizeof b, "Tắt máy %s?", nm); sheet_confirm(b, "Mọi ứng dụng đang mở trên PC sẽ bị đóng. Có thể bật lại bằng Wake-on-LAN nếu BIOS hỗ trợ.", "Tắt máy", 1, pc_shutdown); }
 	else if (!strcmp(id, "wol")) { if (S.pc.mac[0]) { wol_send(S.pc.mac); toast("Đã gửi gói Wake-on-LAN tới %s…", nm); } else toast("Chưa có địa chỉ MAC · ghép đôi PC một lần trước"); }
@@ -365,7 +365,7 @@ static bool notif_multi;
 bool notif_multi_active(void){return notif_multi;}
 void notif_multi_cancel(void){notif_multi=false;for(int i=0;i<S.nN;i++)S.notifs[i].selected=false;dirty();}
 static int notif_selected(void){int n=0;for(int i=0;i<S.nN;i++)n+=S.notifs[i].selected;return n;}
-static void notif_delete_selected(void){int removed=0,keep=0;for(int i=0;i<S.nN;i++){if(S.notifs[i].selected){removed++;continue;}if(keep!=i)S.notifs[keep]=S.notifs[i];keep++;}S.nN=keep;S.notif_i=0;notif_multi_cancel();notifs_save();toast("Đã xóa %d thông báo trên Brick",removed);}
+static void notif_delete_selected(void){int removed=0,keep=0;for(int i=0;i<S.nN;i++){if(S.notifs[i].selected){removed++;continue;}if(keep!=i)S.notifs[keep]=S.notifs[i];keep++;}S.nN=keep;S.notif_i=0;notif_multi_cancel();notifs_save();toast(dv("Đã xóa %d thông báo trên Brick"),removed);}
 static void avh(Notif *n, float x, float y, float s, float r, float fs) {
 	Canvas *im=asset_notif_icon(n->app,n->icon_key);
     if (im && (n->kind == 0||n->via==VIA_ANCS||asset_bundled_icon(n->app))) { g_image(S.cv,im,x,y,s,s,r,1); return; }
@@ -416,7 +416,7 @@ void scr_notif(void) {
     if(notif_multi){int chosen=notif_selected();snprintf(b,sizeof b,"Đã chọn %d thông báo",chosen);txt(ui(3,700),px,py,pw,t->ink,b);py+=U(6);
      const char *help[]={"A: Chọn / bỏ thông báo đang trỏ","X: Chọn tất cả / bỏ chọn trong tab","Y: Xóa các mục đã chọn","B: Hủy chọn nhiều"};
      for(int j=0;j<4;j++)py+=text_wrap(S.cv,ui(2.1f,400),px,py,pw,2,t->ink,help[j])+U(1.4f);
-     text_wrap(S.cv,ui(1.8f,400),px,y+h-U(12),pw,3,t->mut,"L1/R1 đổi nguồn. Các mục đã chọn được giữ lại khi đổi tab. Xóa hàng loạt dọn lịch sử trên Brick.");return;}
+     text_wrap(S.cv,ui(1.8f,400),px,y+h-U(12),pw,3,t->mut,dv("L1/R1 đổi nguồn. Các mục đã chọn được giữ lại khi đổi tab. Xóa hàng loạt dọn lịch sử trên Brick."));return;}
 	Notif *c = &S.notifs[idx[S.notif_i]];
 	avh(c, px, py, U(7), U(1.8f), 2.6f);
 	txt(ui(3, 700), px + U(7) + U(1.6f), py + U(.2f), pw - U(8.6f), t->ink, c->from);
@@ -424,7 +424,7 @@ void scr_notif(void) {
 	py += U(7) + U(1.4f);
 	TStyle ms = ui(2.6f, 400); ms.lh = 1.45f; py += text_wrap(S.cv, ms, px, py, pw, 6, t->ink, c->text) + U(1.4f);
 	if (c->replied[0]) { icon("check", px, py + U(.2f), U(2.3f), t->ac); snprintf(b, sizeof b, c->reply_pending?"Đang gửi: “%s”":"Đã trả lời: “%s”", c->replied); py += text_wrap(S.cv, ui(1.85f, 400), px + U(3), py, pw - U(3), 2, t->ac, b) + U(1.4f); }
-	if (!c->can_reply && c->src == SRC_IOS) text_wrap(S.cv, ui(1.85f, 400), px, py, pw, 3, t->mut, c->via==VIA_ANCS?"Thông báo từ iPhone qua Bluetooth. iPhone không cho trả lời từ Brick.":"Thông báo iPhone qua Phone Link trên PC.");
+	if (!c->can_reply && c->src == SRC_IOS) text_wrap(S.cv, ui(1.85f, 400), px, py, pw, 3, t->mut, c->via==VIA_ANCS?dv("Thông báo từ iPhone qua Bluetooth. iPhone không cho trả lời từ Brick."):"Thông báo iPhone qua Phone Link trên PC.");
 	/* actions pinned to the bottom */
 	float ay = y + h - U(2.2f) - U(4.7f), ax = px; TStyle as = ui(1.9f, 400); float row0 = ay;
 	const char *A[4][2]; int na = 0;
@@ -443,11 +443,11 @@ void key_notif(Key k) {
  if(notif_multi){
   if(k==K_A)c->selected=!c->selected;
   if(k==K_X){bool all=true;for(int j=0;j<n;j++)if(!S.notifs[idx[j]].selected)all=false;for(int j=0;j<n;j++)S.notifs[idx[j]].selected=!all;}
-  if(k==K_Y){int count=notif_selected();if(!count)toast("Chưa chọn thông báo nào · A chọn, X chọn tất cả");else{char message[160];snprintf(message,sizeof message,"Xóa %d thông báo đã chọn khỏi lịch sử trên Brick?",count);sheet_confirm("Xóa nhiều thông báo",message,"Xóa đã chọn",1,notif_delete_selected);}}
+  if(k==K_Y){int count=notif_selected();if(!count)toast("Chưa chọn thông báo nào · A chọn, X chọn tất cả");else{char message[160];snprintf(message,sizeof message,dv("Xóa %d thông báo đã chọn khỏi lịch sử trên Brick?"),count);sheet_confirm("Xóa nhiều thông báo",message,"Xóa đã chọn",1,notif_delete_selected);}}
   dirty();return;
  }
  if(k==K_X){notif_multi_cancel();notif_multi=true;hint_show();dirty();return;}
- if(k==K_A){if(!c->can_reply)toast(c->src==SRC_IOS?"iPhone không hỗ trợ trả lời từ Brick":"Ứng dụng này không cho trả lời nhanh");else{sheet_open(SH_REPLY);S.sh.ni=idx[S.notif_i];S.sh.reply_src=c->src;snprintf(S.sh.reply_id,sizeof S.sh.reply_id,"%s",c->id);}}
+ if(k==K_A){if(!c->can_reply)toast(c->src==SRC_IOS?dv("iPhone không hỗ trợ trả lời từ Brick"):"Ứng dụng này không cho trả lời nhanh");else{sheet_open(SH_REPLY);S.sh.ni=idx[S.notif_i];S.sh.reply_src=c->src;snprintf(S.sh.reply_id,sizeof S.sh.reply_id,"%s",c->id);}}
  if(k==K_Y){link_notif_action(c->src,"dismiss",c->id,NULL,0);memmove(c,c+1,sizeof *c*(S.nN-idx[S.notif_i]-1));S.nN--;notifs_save();toast("Đã xóa thông báo");}
  if(k==K_RIGHT&&c->via==VIA_ANCS){toast("ANCS không hỗ trợ tìm điện thoại");return;}
  if(k==K_RIGHT&&c->src!=SRC_PC){if(S.ph[c->src].on){link_send(c->src,"{\"t\":\"find\",\"sec\":30}");toast("%s đang đổ chuông 30 giây",src_name(c->src));}else toast("%s chưa kết nối",src_os(c->src));}

@@ -20,7 +20,7 @@ void about_sheet_draw(float x,float y,float w,bool draw,float *height){
  if(S.sh.i){txt(ui(2.8f,700),x,y,w,t->ink,"Donate · QR ngân hàng");if(qr){float h=U(50),ww=h*qr->w/qr->h;g_image(S.cv,qr,x+(w-ww)/2,y+U(5),ww,h,0,1);}txt(ui(1.8f,400),x,y+U(58),w,t->mut,"A: Thu nhỏ · B: Cài đặt · Cảm ơn bạn đã ủng hộ!");return;}
  if(logo)g_image(S.cv,logo,x,y,U(7),U(7),U(1),1);
  txt(ui(3,700),x+U(9),y,w-U(9),t->ink,"NXT Retro Desk · " DESK_VERSION);
- snprintf(b,sizeof b,"%s · Brick / Brick Pro",desk_rom_label());
+ snprintf(b,sizeof b,"%s · %s",desk_rom_label(),strcmp(dev_model(),"smartpros")?"Brick / Brick Pro":"Smart Pro S");
  txt(ui(1.8f,400),x+U(9),y+U(4.4f),w-U(9),t->mut,b);y+=U(10);
  float left=w*.59f;
  y+=text_wrap(S.cv,ui(2.2f,600),x,y,left,2,t->ink,"Nguyễn Xuân Thông (Spring Thông)")+U(1.8f);

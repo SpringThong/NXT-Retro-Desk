@@ -123,7 +123,11 @@ void gpu_extras(void) {
 }
 static void f1(struct tm *q) {
 	char b[120], b2[32]; Canvas *c = S.cv;
-	float size = U(52), cx = VX + U(3) + size / 2, cy = VY + VH / 2, k = size / 200;
+	/* 2.1.1: centre dial + date as one group, so a 16:9 panel has no empty right side */
+	Lunar L0 = lunar(q->tm_mday, q->tm_mon + 1, q->tm_year + 1900); TStyle ds0 = sty(F_SERIF, 5, 500);
+	snprintf(b, sizeof b, "%d tháng %d", q->tm_mday, q->tm_mon + 1); float dw = fmaxf(text_w(ds0, DOW[q->tm_wday]), text_w(ds0, b));
+	snprintf(b, sizeof b, "%d tháng %s · %s", L0.d, LM[L0.m - 1], year_name(L0.y, b2)); dw = fmaxf(dw, text_w(ui(2.3f, 400), b));
+	float size = U(52), grp = size + (S.amb ? 0 : U(5) + dw), cx = VX + fmaxf(U(3), (VW - grp) / 2) + size / 2, cy = VY + VH / 2, k = size / 200;
 	g_circle(c, cx, cy, 99 * k, 0xff1d1712); g_circle(c, cx, cy, 96 * k, 0xff8f6f4a);
 	for (int j = (int)(cy - 94 * k); j <= cy + 94 * k; j++) for (int i = (int)(cx - 94 * k); i <= cx + 94 * k; i++) {
 		float dx = i + .5f - cx, dy = j + .5f - cy, d = hypotf(dx, dy); if (d > 94 * k + .5f) continue;
@@ -370,6 +374,7 @@ void key_weather(Key k) {
 
 /* ======================= MUSIC ======================= */
 static const char *MSRC[] = {"Brick", "PC", "Android", "iPhone"};
+static void msrc_names(void) { if (!strcmp(dev_model(), "smartpros")) MSRC[0] = "Smart Pro S"; }   /* 2.1.1: name the handheld it runs on */
 int music_src;
 static Canvas *music_static;static char music_static_key[1400];
 static float music_rx,music_rw,music_time_y,music_volume_y;
@@ -401,6 +406,7 @@ void scr_music(void) {
 	if (cov) g_image(S.cv, cov, (int)x, (int)cy, cov->w, cov->h, r, 1); else g_rrect_v(S.cv, x, cy, cs, cs, r, t->ac, t->ac2);
 	float rx = x + cs + U(3.4f), rw = x + w - rx;
 	float th = U(1.95f) * 1.35f + U(1.1f) + U(2.2f) + U(4.4f) * 1.1f * 2 + U(.6f) + U(2.4f) * 1.35f + U(2.2f) + U(1.85f) * 1.35f + U(2) + U(9) + U(2.4f) + U(6.6f) + U(1.2f) + LBH();
+	msrc_names();
 	float tot = 0; for (int i = 0; i < 4; i++) tot += text_w(ui(1.95f, i == music_src ? 600 : 400), MSRC[i]) + U(3.4f) + U(1);
 	bool two = tot - U(1) > rw; if (two) th += U(1.95f) * 1.35f + U(1.1f) + U(1);
 	float y = VY + VH / 2 - th / 2, cx = rx;
@@ -428,7 +434,7 @@ void scr_music(void) {
 	float vh = U(6.6f); viz_x = rx; viz_y = y; viz_w = rw; viz_h = vh; viz_on = true;   /* bars are drawn by the GPU each frame */
 	y += vh + U(1.2f);
 	if (!S.amb) {
-	static const char *NOTE[] = {"Phát bằng NXT Retro Music, giữ EQ và đường âm thanh của Brick", "Brick là remote: điều khiển trình phát trên PC", "Điều khiển nhạc đang phát trên Android", "Nhạc trên iPhone qua Bluetooth · phổ minh họa"};
+	const char *NOTE[] = {dv("Phát bằng NXT Retro Music, giữ EQ và đường âm thanh của Brick"), dv("Brick là remote: điều khiển trình phát trên PC"), "Điều khiển nhạc đang phát trên Android", "Nhạc trên iPhone qua Bluetooth · phổ minh họa"};
 	snprintf(b, sizeof b, "%s", music_src == 0 && music_brick_link() == 2 ? "NXT Retro Music · chỉ xem bài, Music chưa nhận lệnh" : NOTE[music_src]);
 	txt(ui(1.85f, 400), rx, y, rw, t->mut, b);}
  if(music_static){S.cv=target;g_copy(target,music_static);snprintf(music_static_key,sizeof music_static_key,"%s",key);}
@@ -460,7 +466,7 @@ void key_music(Key k) {
 		return;
 	}
 	if (k == K_UP || k == K_DOWN) { int v = S.mu.vol + (k == K_UP ? 5 : -5); if (v < 0) v = 0; if (v > 100) v = 100; music_cmd(25, k==K_UP?5:-5); if (music_src != 3) S.mu.vol = v; }
-	if (k == K_X) { music_select((music_src + 1) % 4); go(SEC_DESK, 2); toast("Nguồn phát: %s", MSRC[music_src]); }
+	if (k == K_X) { msrc_names(); music_select((music_src + 1) % 4); go(SEC_DESK, 2); toast("Nguồn phát: %s", MSRC[music_src]); }
 	dirty();
 }
 

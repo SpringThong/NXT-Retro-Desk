@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * NXT Retro Desk — SDL2 platform layer for TrimUI Brick / Brick Pro (tg5040) on NX Redux.
- * Input numbers follow NX Redux's tg5040 platform.h. Copyright (C) 2026 Nguyễn Xuân Thông (Spring Thông). */
+ * NXT Retro Desk — SDL2 platform layer for TrimUI Brick / Brick Pro (tg5040) and
+ * Smart Pro S (tg5050, 1280x720) on NX Redux. Input numbers follow NX Redux's platform.h
+ * for both: face, shoulder and SELECT/START/MENU indices match; the Smart Pro S sends
+ * volume and HOME as keys and its left stick as axes 0/1. Copyright (C) 2026 Nguyễn Xuân Thông (Spring Thông). */
 #include "app.h"
 #include <SDL2/SDL.h>
 #include <stdio.h>
@@ -96,6 +98,7 @@ static Key map_key(SDL_Keycode k) {
 		case SDLK_RETURN: case SDLK_SPACE: return K_A; case SDLK_BACKSPACE: return K_B; case SDLK_ESCAPE: case SDLK_HOME: case SDLK_AC_HOME: return K_HOME; case SDLK_x: return K_X; case SDLK_y: return K_Y;
 		case SDLK_q: return K_L1; case SDLK_e: return K_R1; case SDLK_TAB: return K_SELECT; case SDLK_s: return K_START; case SDLK_m: return K_MENU; case SDLK_h: return K_HOME;
 		case SDLK_POWER: return K_POWER;
+		case SDLK_VOLUMEUP: return K_VOLUP; case SDLK_VOLUMEDOWN: return K_VOLDN;   /* Smart Pro S: volume arrives as keys */
 	}
 	return K_NONE;
 }

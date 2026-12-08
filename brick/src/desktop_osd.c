@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -42,12 +43,12 @@ static void osd_draw(const Notif *n) {
     if(!ST.overlay)return;
     const char *hint=bgact_hint(n);
     Canvas *old=S.cv,*c=cv_new(W_,H_);if(!c)return;S.cv=c;g_noclip();
-    int x=(int)U(3),y=(int)U(2),w=(int)U(94),h=(int)U(hint?20.5f:17.5f);
+    int w=(int)fminf(W_-U(6),U(110)),x=(W_-w)/2,y=(int)U(2),h=(int)U(hint?20.5f:17.5f);   /* 2.1.1: centred, capped on 16:9 */
     g_rrect(c,x,y,w,h,U(1.7f),0xf51a2028);g_rrect_stroke(c,x,y,w,h,U(1.7f),1,0xff6eb7ef);
     Canvas *logo=asset_notif_icon(n->app,n->icon_key);
     if(logo)g_image(c,logo,x+U(1.6f),y+U(2.4f),U(7.2f),U(7.2f),U(1.4f),1);
     else icon(n->kind==1?"call":n->kind==3?"clock":"bell",x+U(2.8f),y+U(3.6f),U(4.4f),n->kind==3?0xffffb340:0xff83bcff);
-    char line[220];if(n->kind==3)snprintf(line,sizeof line,"Nhắc việc · ghi chú trên Brick");else snprintf(line,sizeof line,"%s · %s",n->app,src_via_name(n->src,n->via));
+    char line[220];if(n->kind==3)snprintf(line, sizeof line, "%s", dv("Nhắc việc · ghi chú trên Brick"));else snprintf(line,sizeof line,"%s · %s",n->app,src_via_name(n->src,n->via));
     /* sender first, then app and device, as on the iPhone banner */
     txt(ui(2.4f,700),x+U(11),y+U(1.2f),w-U(14),0xffffffff,ST.priv==2&&n->kind!=3?"Thông báo mới":n->from);
     txt(ui(1.65f,400),x+U(11),y+U(5.0f),w-U(14),0xffb3c3d4,line);
@@ -66,7 +67,7 @@ static void osd_draw(const Notif *n) {
 void osd_panel(const char *title,const char *sub,const char *app,const char *icon_key,const char *const *items,int n,int sel,const char *hint,int ms){
     if(!ST.overlay)return;
     Canvas *old=S.cv,*c=cv_new(W_,H_);if(!c)return;S.cv=c;g_noclip();
-    int x=(int)U(3),y=(int)U(2),w=(int)U(94),row=(int)U(5.2f);
+    int w=(int)fminf(W_-U(6),U(110)),x=(W_-w)/2,y=(int)U(2),row=(int)U(5.2f);
     int h=items?(int)U(11.5f)+n*row+(int)U(5.5f):(int)U(11);
     g_rrect(c,x,y,w,h,U(1.7f),0xf71a2028);g_rrect_stroke(c,x,y,w,h,U(1.7f),1,0xff6eb7ef);
     Canvas *logo=asset_notif_icon(app,icon_key);
